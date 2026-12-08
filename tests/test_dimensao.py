@@ -1,0 +1,46 @@
+from datetime import date
+
+import pandas as pd
+import pytest
+
+from analise import geo
+from etl.dimensao import chave_estacao, versionar
+
+# 0,0003 grau de latitude são uns 33 m; 0,002 grau, uns 222 m.
+A502 = [(2016, -21.2289, 1155.0), (2017, -21.2286, 1160.0), (2019, -21.2289, 1168.76), (2021, -21.2269, 1168.76)]
+
+
+def estacoes(linhas):
+    return pd.DataFrame([dict(cod="A502", nome="BARBACENA", uf="MG", regiao="SE", lat=lat, lon=-43.7669, alt=alt,
+                              data_fundacao=date(2002, 12, 5), ano=ano) for ano, lat, alt in linhas])
+
+
+def test_versao_nova_so_quando_posicao_ou_altitude_passam_do_limite():
+    dimensao = versionar(estacoes(A502))
+    assert list(zip(dimensao.ano_inicio, dimensao.ano_fim)) == [(2016, 2019), (2021, 2021)]
+    assert list(dimensao.estacao_sk) == [15022016, 15022021]
+    assert list(dimensao.atual) == [False, True]
+
+
+def test_versao_nova_no_fim_nao_renumera_as_antigas():
+    antes = versionar(estacoes(A502))
+    depois = versionar(estacoes(A502 + [(2026, -21.2269, 1230.0)]))
+    assert list(depois.estacao_sk[:2]) == list(antes.estacao_sk)
+    assert len(depois) == 3
+
+
+def test_altitude_ilegivel_nao_abre_versao():
+    dimensao = versionar(estacoes([(2016, -21.2289, 1155.0), (2017, -21.2289, float("nan"))]))
+    assert len(dimensao) == 1
+
+
+def test_chave_recusa_codigo_fora_do_padrao():
+    with pytest.raises(ValueError):
+        chave_estacao("A50", 2016)
+
+
+def test_coordenada_dentro_e_fora_da_uf():
+    mg = geo.carregar_contornos()["MG"]
+    assert geo.na_uf(-43.7669, -21.2289, mg)
+    # S122, rotulada MG, fica em Roraima.
+    assert not geo.na_uf(-59.82, 3.36, mg)
