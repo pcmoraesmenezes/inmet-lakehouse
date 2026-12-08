@@ -1,0 +1,25 @@
+{
+ "motor": "postgres",
+ "banco": "inmet_br_ajustado",
+ "escopo": "BR",
+ "consulta": "Q8",
+ "linhas_de_entrada": "as mesmas da ouro do lake: sem linhas com as 17 medidas nulas e sem as 15 estações-ano fora da UF",
+ "linhas": 59341,
+ "execucoes": 10,
+ "tempos_s": [
+  19.645,
+  20.235,
+  19.517,
+  19.617,
+  19.22,
+  19.146,
+  19.249,
+  21.884,
+  21.64,
+  21.777
+ ],
+ "estourou_timeout": false,
+ "p50_s": 19.631,
+ "p95_s": 21.884,
+ "passa_de_10s": true
+}
