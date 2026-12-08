@@ -8,19 +8,21 @@ import sys
 from pathlib import Path
 
 from analise.consultas import ler_suite, montar
+from analise.contratos import carregar
 from analise.estacoes_fora_da_uf import fora_da_uf
 from etl.conexao import abrir
-
-MEDIDAS = ("precip_mm", "pressao_mb", "pressao_max_mb", "pressao_min_mb", "radiacao_kjm2", "temp_ar_c",
-           "temp_orvalho_c", "temp_max_c", "temp_min_c", "temp_orvalho_max_c", "temp_orvalho_min_c",
-           "umid_max_pct", "umid_min_pct", "umid_pct", "vento_dir_gr", "vento_rajada_ms", "vento_vel_ms")
+from etl.transformar import COLUNAS_MEDIDA
 
 
 def origem_da_ouro(fora: list[tuple[str, int]]) -> str:
-    # A prata descarta a linha sem nenhuma medida e a ouro tira a estação-ano fora da UF (docs/adr/001).
+    # Mesma ordem da prata: anula a radiação acima do limite e só então descarta a linha sem nenhuma medida.
+    # A ouro tira ainda a estação-ano fora da UF (docs/adr/001).
+    limite = carregar("prata")["workspace.inmet.silver_medicao"]["regras"]["radiacao_max_kjm2"]
+    colunas = [f"CASE WHEN {c} <= {limite} THEN {c} END AS {c}" if c == "radiacao_kjm2" else c for c in COLUNAS_MEDIDA]
     excluir = ", ".join(f"('{cod}', {ano})" for cod, ano in fora)
-    return (f"(SELECT * FROM dw.medicao WHERE num_nonnulls({', '.join(MEDIDAS)}) > 0"
-            f" AND (cod, EXTRACT(YEAR FROM data_hora_utc)::int) NOT IN ({excluir})) m"
+    return (f"(SELECT * FROM (SELECT cod, data_hora_utc, {', '.join(colunas)} FROM dw.medicao"
+            f" WHERE (cod, EXTRACT(YEAR FROM data_hora_utc)::int) NOT IN ({excluir})) t"
+            f" WHERE num_nonnulls({', '.join(COLUNAS_MEDIDA)}) > 0) m"
             " JOIN dw.estacao e ON e.cod = m.cod")
 
 
