@@ -1,0 +1,32 @@
+camada: bronze
+tabelas:
+  workspace.inmet.bronze_br:
+    descricao: Todas as linhas dos CSV do INMET como texto, metadados e cabeçalho incluídos, sem converter nada.
+    grao: uma linha por linha de arquivo CSV
+    particao: ano
+    frescor: anos_do_manifesto
+    colunas:
+      - {nome: arquivo, tipo: string, nulo: false}
+      - {nome: uf, tipo: string, nulo: false}
+      - {nome: ano, tipo: int, nulo: false}
+      - {nome: ingestao_em, tipo: timestamp, nulo: false}
+      - {nome: c00, tipo: string, nulo: true}
+      - {nome: c01, tipo: string, nulo: true}
+      - {nome: c02, tipo: string, nulo: true}
+      - {nome: c03, tipo: string, nulo: true}
+      - {nome: c04, tipo: string, nulo: true}
+      - {nome: c05, tipo: string, nulo: true}
+      - {nome: c06, tipo: string, nulo: true}
+      - {nome: c07, tipo: string, nulo: true}
+      - {nome: c08, tipo: string, nulo: true}
+      - {nome: c09, tipo: string, nulo: true}
+      - {nome: c10, tipo: string, nulo: true}
+      - {nome: c11, tipo: string, nulo: true}
+      - {nome: c12, tipo: string, nulo: true}
+      - {nome: c13, tipo: string, nulo: true}
+      - {nome: c14, tipo: string, nulo: true}
+      - {nome: c15, tipo: string, nulo: true}
+      - {nome: c16, tipo: string, nulo: true}
+      - {nome: c17, tipo: string, nulo: true}
+      - {nome: c18, tipo: string, nulo: true}
+      - {nome: c19, tipo: string, nulo: true}

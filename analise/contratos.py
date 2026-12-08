@@ -1,0 +1,30 @@
+"""Lê os contratos de dados de contratos/<camada>.yaml e confere a estrutura de cada um."""
+from pathlib import Path
+
+import yaml
+
+PASTA = Path(__file__).resolve().parent.parent / "contratos"
+CAMADAS = ("bronze", "prata", "ouro")
+TIPOS = {"string", "int", "bigint", "double", "date", "timestamp", "boolean"}
+
+
+def carregar(camada: str) -> dict[str, dict]:
+    """Tabelas da camada, pelo nome completo no catálogo."""
+    return yaml.safe_load((PASTA / f"{camada}.yaml").read_text(encoding="utf-8"))["tabelas"]
+
+
+def problemas(tabela: str, contrato: dict) -> list[str]:
+    erros = [f"{tabela}: coluna sem {campo}: {coluna}" for coluna in contrato["colunas"]
+             for campo in ("nome", "tipo", "nulo") if campo not in coluna]
+    colunas = {c["nome"]: c for c in contrato["colunas"] if "nome" in c}
+    if len(colunas) != len(contrato["colunas"]):
+        erros.append(f"{tabela}: coluna repetida")
+    erros += [f"{tabela}.{nome}: tipo {c.get('tipo')} desconhecido" for nome, c in colunas.items() if c.get("tipo") not in TIPOS]
+    for nome in contrato.get("chave", []) + ([contrato["particao"]] if "particao" in contrato else []):
+        if nome not in colunas:
+            erros.append(f"{tabela}: {nome} está na chave ou na partição e não nas colunas")
+        elif colunas[nome].get("nulo"):
+            erros.append(f"{tabela}.{nome}: está na chave ou na partição e aceita nulo")
+    if contrato.get("frescor") == "anos_do_manifesto" and "ano" not in colunas:
+        erros.append(f"{tabela}: frescor pelo manifesto exige a coluna ano")
+    return erros

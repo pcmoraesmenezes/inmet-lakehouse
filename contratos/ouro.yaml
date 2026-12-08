@@ -1,0 +1,73 @@
+camada: ouro
+tabelas:
+  workspace.inmet.gold_dim_estacao:
+    descricao: Estação com histórico de posição e altitude (tipo 2), só estações-ano dentro da própria UF.
+    grao: uma linha por versão da estação
+    chave: [estacao_sk]
+    colunas:
+      - {nome: estacao_sk, tipo: bigint, nulo: false}
+      - {nome: cod, tipo: string, nulo: false}
+      - {nome: nome, tipo: string, nulo: false}
+      - {nome: uf, tipo: string, nulo: false}
+      - {nome: regiao, tipo: string, nulo: false}
+      - {nome: lat, tipo: double, nulo: false, unidade: "graus"}
+      - {nome: lon, tipo: double, nulo: false, unidade: "graus"}
+      - {nome: alt, tipo: double, nulo: true, unidade: "m"}
+      - {nome: data_fundacao, tipo: date, nulo: false}
+      - {nome: ano_inicio, tipo: int, nulo: false}
+      - {nome: ano_fim, tipo: int, nulo: false}
+      - {nome: atual, tipo: boolean, nulo: false}
+  workspace.inmet.gold_dim_data:
+    descricao: Calendário de todos os dias do primeiro ao último ano da prata.
+    grao: uma linha por dia
+    chave: [data_sk]
+    colunas:
+      - {nome: data_sk, tipo: int, nulo: false}
+      - {nome: data, tipo: date, nulo: false}
+      - {nome: ano, tipo: int, nulo: false}
+      - {nome: trimestre, tipo: int, nulo: false}
+      - {nome: mes, tipo: int, nulo: false}
+      - {nome: dia, tipo: int, nulo: false}
+      - {nome: dia_da_semana, tipo: string, nulo: false}
+      - {nome: fim_de_semana, tipo: boolean, nulo: false}
+  workspace.inmet.gold_dim_hora:
+    descricao: As 24 horas do dia em UTC e na hora local (UTC menos 3), com o período do dia.
+    grao: uma linha por hora
+    chave: [hora_utc]
+    colunas:
+      - {nome: hora_utc, tipo: int, nulo: false}
+      - {nome: hora_local, tipo: int, nulo: false}
+      - {nome: periodo, tipo: string, nulo: false}
+  workspace.inmet.gold_fato_medicao_hora:
+    descricao: Medições horárias ligadas à versão da estação vigente no ano.
+    grao: uma linha por estação e hora
+    chave: [estacao_sk, data_hora_utc]
+    particao: ano
+    frescor: anos_do_manifesto
+    regras:
+      alguma_medida: true
+      radiacao_max_kjm2: 5000
+      so_estacao_ano_em_uf: true
+    colunas:
+      - {nome: estacao_sk, tipo: bigint, nulo: false}
+      - {nome: data_sk, tipo: int, nulo: false}
+      - {nome: hora_utc, tipo: int, nulo: false}
+      - {nome: data_hora_utc, tipo: timestamp, nulo: false}
+      - {nome: precip_mm, tipo: double, nulo: true, unidade: "mm"}
+      - {nome: pressao_mb, tipo: double, nulo: true, unidade: "mB"}
+      - {nome: pressao_max_mb, tipo: double, nulo: true, unidade: "mB"}
+      - {nome: pressao_min_mb, tipo: double, nulo: true, unidade: "mB"}
+      - {nome: radiacao_kjm2, tipo: double, nulo: true, unidade: "kJ/m2"}
+      - {nome: temp_ar_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: temp_orvalho_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: temp_max_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: temp_min_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: temp_orvalho_max_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: temp_orvalho_min_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: umid_max_pct, tipo: double, nulo: true, unidade: "%"}
+      - {nome: umid_min_pct, tipo: double, nulo: true, unidade: "%"}
+      - {nome: umid_pct, tipo: double, nulo: true, unidade: "%"}
+      - {nome: vento_dir_gr, tipo: double, nulo: true, unidade: "graus"}
+      - {nome: vento_rajada_ms, tipo: double, nulo: true, unidade: "m/s"}
+      - {nome: vento_vel_ms, tipo: double, nulo: true, unidade: "m/s"}
+      - {nome: ano, tipo: int, nulo: false}

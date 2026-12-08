@@ -1,0 +1,51 @@
+camada: prata
+tabelas:
+  workspace.inmet.silver_estacao_ano:
+    descricao: Metadados de cada estação em cada ano, tirados do cabeçalho do arquivo.
+    grao: uma linha por arquivo (estação e ano)
+    chave: [cod, ano]
+    frescor: anos_do_manifesto
+    colunas:
+      - {nome: cod, tipo: string, nulo: false}
+      - {nome: nome, tipo: string, nulo: false}
+      - {nome: uf, tipo: string, nulo: false}
+      - {nome: regiao, tipo: string, nulo: false}
+      - {nome: lat, tipo: double, nulo: true, unidade: "graus"}
+      - {nome: lon, tipo: double, nulo: true, unidade: "graus"}
+      - {nome: alt, tipo: double, nulo: true, unidade: "m"}
+      - {nome: data_fundacao, tipo: date, nulo: false}
+      - {nome: em_uf, tipo: boolean, nulo: false}
+      - {nome: ano, tipo: int, nulo: false}
+      - {nome: arquivo, tipo: string, nulo: false}
+  workspace.inmet.silver_medicao:
+    descricao: Medições horárias tipadas, com hora em UTC, sem as linhas que não trazem nenhuma medida.
+    grao: uma linha por estação e hora
+    chave: [cod, data_hora_utc]
+    particao: ano
+    frescor: anos_do_manifesto
+    regras:
+      alguma_medida: true
+      # Acima disso passa da radiação que chega ao topo da atmosfera em uma hora.
+      radiacao_max_kjm2: 5000
+    colunas:
+      - {nome: cod, tipo: string, nulo: false}
+      - {nome: data_hora_utc, tipo: timestamp, nulo: false}
+      - {nome: precip_mm, tipo: double, nulo: true, unidade: "mm"}
+      - {nome: pressao_mb, tipo: double, nulo: true, unidade: "mB"}
+      - {nome: pressao_max_mb, tipo: double, nulo: true, unidade: "mB"}
+      - {nome: pressao_min_mb, tipo: double, nulo: true, unidade: "mB"}
+      - {nome: radiacao_kjm2, tipo: double, nulo: true, unidade: "kJ/m2"}
+      - {nome: temp_ar_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: temp_orvalho_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: temp_max_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: temp_min_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: temp_orvalho_max_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: temp_orvalho_min_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: umid_max_pct, tipo: double, nulo: true, unidade: "%"}
+      - {nome: umid_min_pct, tipo: double, nulo: true, unidade: "%"}
+      - {nome: umid_pct, tipo: double, nulo: true, unidade: "%"}
+      - {nome: vento_dir_gr, tipo: double, nulo: true, unidade: "graus"}
+      - {nome: vento_rajada_ms, tipo: double, nulo: true, unidade: "m/s"}
+      - {nome: vento_vel_ms, tipo: double, nulo: true, unidade: "m/s"}
+      - {nome: arquivo, tipo: string, nulo: false}
+      - {nome: ano, tipo: int, nulo: false}
