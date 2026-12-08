@@ -20,6 +20,9 @@ DIM_ESTACAO = "workspace.inmet.gold_dim_estacao"
 DIM_DATA = "workspace.inmet.gold_dim_data"
 DIM_HORA = "workspace.inmet.gold_dim_hora"
 FATO = "workspace.inmet.gold_fato_medicao_hora"
+# None recarrega o fato de todos os anos da prata. A dimensão é sempre refeita inteira: a chave estável
+# (cod e ano_inicio) mantém valendo o fato dos anos que não foram recarregados.
+ANOS = None
 DIAS_DA_SEMANA = ["segunda-feira", "terca-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sabado", "domingo"]
 
 ESQUEMA_DIM_ESTACAO = StructType([
@@ -127,7 +130,7 @@ def main() -> None:
           f"{int((versionadas > 1).sum())} com mais de uma versao")
     print(f"gold_dim_data: {spark.table(DIM_DATA).count()} dias | gold_dim_hora: {spark.table(DIM_HORA).count()} horas")
     criar_tabela_fato()
-    anos = sorted(r.ano for r in spark.table(MEDICAO).select("ano").distinct().collect())
+    anos = ANOS or sorted(r.ano for r in spark.table(MEDICAO).select("ano").distinct().collect())
     resultados = []
     for ano in anos:
         carregar_fato(ano)

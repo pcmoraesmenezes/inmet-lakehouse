@@ -21,6 +21,8 @@ ESTACAO = "workspace.inmet.silver_estacao_ano"
 MEDICAO = "workspace.inmet.silver_medicao"
 # Maximo de radiacao que chega ao topo da atmosfera em uma hora: 1361 W/m2 por 3600 s.
 LIMITE_RADIACAO_KJM2 = 5000
+# None reprocessa todos os anos da bronze; numa reentrega, só o ano entregue.
+ANOS = None
 LINHA_DE_DADO = F.col("c00").rlike(r"^\d{4}[-/]\d{2}[-/]\d{2}$")
 ESQUEMA_ESTACAO = StructType([
     StructField("cod", StringType()), StructField("nome", StringType()), StructField("uf", StringType()),
@@ -144,7 +146,7 @@ def main() -> None:
     gravar_estacoes()
     resultados = [conferir_estacoes()]
     criar_tabela_medicao()
-    for ano in sorted(r.ano for r in spark.table(BRONZE).select("ano").distinct().collect()):
+    for ano in ANOS or sorted(r.ano for r in spark.table(BRONZE).select("ano").distinct().collect()):
         resultados.append(conferir_ano(ano, carregar_ano(ano)))
     print(f"\nsilver_medicao: {spark.table(MEDICAO).count()} linhas")
     if not all(resultados):
