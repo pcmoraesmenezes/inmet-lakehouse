@@ -23,8 +23,8 @@ def ler_suite(arquivo: Path = ARQUIVO) -> dict[str, dict]:
     return suite
 
 
-def montar(sql: str, motor: str, escopo: str, ano: int = 2024, estacao: str = "A502") -> str:
-    return sql.format(origem=ORIGENS[motor], escopo=ESCOPOS[escopo],
+def montar(sql: str, motor: str, escopo: str, ano: int = 2024, estacao: str = "A502", origem: str | None = None) -> str:
+    return sql.format(origem=origem or ORIGENS[motor], escopo=ESCOPOS[escopo],
                       ano=ano, ano_seguinte=ano + 1, estacao=estacao)
 
 
