@@ -1,0 +1,170 @@
+{
+ "motor": "lakehouse",
+ "banco": "workspace.inmet.gold_fato_medicao_hora",
+ "escopo": "MG",
+ "ano": 2024,
+ "linhas_fato": 39698570,
+ "tamanho_mb": 642,
+ "consultas": {
+  "Q1": {
+   "linhas": 20,
+   "execucoes": 10,
+   "tempos_s": [
+    5.21,
+    1.91,
+    1.525,
+    1.441,
+    1.414,
+    1.366,
+    1.422,
+    1.256,
+    1.31,
+    1.584
+   ],
+   "estourou_timeout": false,
+   "p50_s": 1.431,
+   "p95_s": 5.21,
+   "passa_de_10s": false
+  },
+  "Q2": {
+   "linhas": 807,
+   "execucoes": 10,
+   "tempos_s": [
+    1.361,
+    1.224,
+    1.241,
+    1.314,
+    1.311,
+    1.29,
+    1.222,
+    1.175,
+    1.095,
+    1.174
+   ],
+   "estourou_timeout": false,
+   "p50_s": 1.232,
+   "p95_s": 1.361,
+   "passa_de_10s": false
+  },
+  "Q3": {
+   "linhas": 2010,
+   "execucoes": 10,
+   "tempos_s": [
+    1.317,
+    1.081,
+    0.965,
+    1.019,
+    1.266,
+    0.99,
+    0.981,
+    0.953,
+    0.975,
+    0.977
+   ],
+   "estourou_timeout": false,
+   "p50_s": 0.986,
+   "p95_s": 1.317,
+   "passa_de_10s": false
+  },
+  "Q4": {
+   "linhas": 719,
+   "execucoes": 10,
+   "tempos_s": [
+    1.324,
+    1.001,
+    0.964,
+    0.975,
+    1.123,
+    1.27,
+    1.067,
+    1.009,
+    1.528,
+    1.05
+   ],
+   "estourou_timeout": false,
+   "p50_s": 1.058,
+   "p95_s": 1.528,
+   "passa_de_10s": false
+  },
+  "Q5": {
+   "linhas": 1,
+   "execucoes": 10,
+   "tempos_s": [
+    1.605,
+    1.748,
+    0.991,
+    1.021,
+    1.093,
+    1.012,
+    1.031,
+    1.14,
+    1.034,
+    1.014
+   ],
+   "estourou_timeout": false,
+   "p50_s": 1.032,
+   "p95_s": 1.748,
+   "passa_de_10s": false
+  },
+  "Q6": {
+   "linhas": 807,
+   "execucoes": 10,
+   "tempos_s": [
+    0.902,
+    2.001,
+    1.036,
+    0.885,
+    0.904,
+    0.99,
+    1.135,
+    0.866,
+    0.9,
+    0.876
+   ],
+   "estourou_timeout": false,
+   "p50_s": 0.903,
+   "p95_s": 2.001,
+   "passa_de_10s": false
+  },
+  "Q7": {
+   "linhas": 24026,
+   "execucoes": 10,
+   "tempos_s": [
+    1.182,
+    1.195,
+    1.216,
+    1.467,
+    1.196,
+    1.25,
+    1.149,
+    1.143,
+    1.458,
+    1.177
+   ],
+   "estourou_timeout": false,
+   "p50_s": 1.196,
+   "p95_s": 1.467,
+   "passa_de_10s": false
+  },
+  "Q8": {
+   "linhas": 7710,
+   "execucoes": 10,
+   "tempos_s": [
+    2.34,
+    1.429,
+    1.147,
+    1.109,
+    1.116,
+    1.068,
+    1.076,
+    1.2,
+    1.072,
+    1.52
+   ],
+   "estourou_timeout": false,
+   "p50_s": 1.132,
+   "p95_s": 2.34,
+   "passa_de_10s": false
+  }
+ }
+}

@@ -1,0 +1,171 @@
+{
+ "motor": "postgres",
+ "banco": "inmet_br_ajustado",
+ "escopo": "MG",
+ "ano": 2024,
+ "tamanho": "6797 MB",
+ "shared_buffers": "128MB",
+ "ram_disponivel_mb": 7576,
+ "consultas": {
+  "Q1": {
+   "linhas": 20,
+   "execucoes": 10,
+   "tempos_s": [
+    1.016,
+    0.31,
+    0.33,
+    0.348,
+    0.335,
+    0.34,
+    0.311,
+    0.344,
+    0.342,
+    0.328
+   ],
+   "estourou_timeout": false,
+   "p50_s": 0.338,
+   "p95_s": 1.016,
+   "passa_de_10s": false
+  },
+  "Q2": {
+   "linhas": 816,
+   "execucoes": 10,
+   "tempos_s": [
+    0.467,
+    0.452,
+    0.451,
+    0.452,
+    0.471,
+    0.438,
+    0.467,
+    0.42,
+    0.472,
+    0.47
+   ],
+   "estourou_timeout": false,
+   "p50_s": 0.459,
+   "p95_s": 0.472,
+   "passa_de_10s": false
+  },
+  "Q3": {
+   "linhas": 2040,
+   "execucoes": 10,
+   "tempos_s": [
+    0.157,
+    0.112,
+    0.084,
+    0.081,
+    0.089,
+    0.08,
+    0.077,
+    0.076,
+    0.077,
+    0.075
+   ],
+   "estourou_timeout": false,
+   "p50_s": 0.081,
+   "p95_s": 0.157,
+   "passa_de_10s": false
+  },
+  "Q4": {
+   "linhas": 720,
+   "execucoes": 10,
+   "tempos_s": [
+    0.018,
+    0.002,
+    0.001,
+    0.001,
+    0.001,
+    0.001,
+    0.001,
+    0.001,
+    0.001,
+    0.001
+   ],
+   "estourou_timeout": false,
+   "p50_s": 0.001,
+   "p95_s": 0.018,
+   "passa_de_10s": false
+  },
+  "Q5": {
+   "linhas": 1,
+   "execucoes": 10,
+   "tempos_s": [
+    0.064,
+    0.067,
+    0.062,
+    0.07,
+    0.075,
+    0.074,
+    0.069,
+    0.069,
+    0.082,
+    0.09
+   ],
+   "estourou_timeout": false,
+   "p50_s": 0.069,
+   "p95_s": 0.09,
+   "passa_de_10s": false
+  },
+  "Q6": {
+   "linhas": 816,
+   "execucoes": 10,
+   "tempos_s": [
+    0.459,
+    0.466,
+    0.53,
+    0.481,
+    0.517,
+    0.587,
+    0.476,
+    0.44,
+    0.605,
+    0.568
+   ],
+   "estourou_timeout": false,
+   "p50_s": 0.499,
+   "p95_s": 0.605,
+   "passa_de_10s": false
+  },
+  "Q7": {
+   "linhas": 24888,
+   "execucoes": 10,
+   "tempos_s": [
+    0.668,
+    0.552,
+    0.544,
+    0.5,
+    0.569,
+    0.544,
+    0.536,
+    0.583,
+    0.511,
+    0.503
+   ],
+   "estourou_timeout": false,
+   "p50_s": 0.544,
+   "p95_s": 0.668,
+   "passa_de_10s": false
+  },
+  "Q8": {
+   "linhas": 7966,
+   "execucoes": 10,
+   "tempos_s": [
+    6.688,
+    6.123,
+    6.489,
+    6.312,
+    6.451,
+    6.047,
+    6.088,
+    6.129,
+    6.092,
+    5.982
+   ],
+   "estourou_timeout": false,
+   "p50_s": 6.126,
+   "p95_s": 6.688,
+   "passa_de_10s": false
+  }
+ }
+}
