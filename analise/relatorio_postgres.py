@@ -1,0 +1,52 @@
+"""Lado Postgres do relatório mensal: grava o CSV de cada mês do ano e imprime o hash.
+
+Uso: PG_DB=inmet_br_ajustado python -m analise.relatorio_postgres 2024 [--lake saida_do_lake.txt]
+Com --lake, compara com as linhas 'relatorio' impressas por databricks/10_relatorio_mensal.py e sai com 1 se algum mês
+divergir.
+"""
+import argparse
+import sys
+from pathlib import Path
+
+from analise.estacoes_fora_da_uf import fora_da_uf
+from analise.paridade import origem_da_ouro
+from analise.relatorio_mensal import impressao, montar_csv, sql_do_mes
+from etl.conexao import abrir
+
+SAIDA = Path(__file__).resolve().parent / "relatorios"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("ano", type=int)
+    parser.add_argument("--lake", type=Path)
+    args = parser.parse_args()
+
+    lake = {}
+    if args.lake:
+        for texto in args.lake.read_text().splitlines():
+            partes = texto.split()
+            if partes[:1] == ["relatorio"]:
+                lake[partes[1]] = partes[2]
+
+    origem = origem_da_ouro([(cod, ano) for (_, cod, _), anos in fora_da_uf().items() for ano, _ in anos])
+    SAIDA.mkdir(exist_ok=True)
+    divergencias = 0
+    with abrir(autocommit=True) as con, con.cursor() as cur:
+        for mes in range(1, 13):
+            periodo = f"{args.ano}-{mes:02d}"
+            cur.execute(sql_do_mes("postgres", origem, args.ano, mes))
+            texto = montar_csv(cur.fetchall())
+            (SAIDA / f"{periodo}.csv").write_text(texto, encoding="utf-8")
+            situacao = ""
+            if args.lake:
+                situacao = " IGUAL" if lake.get(periodo) == impressao(texto) else " DIVERGE"
+                divergencias += situacao == " DIVERGE"
+            print(f"relatorio {periodo} {impressao(texto)}{situacao}", flush=True)
+    if args.lake:
+        print(f"{divergencias} mês(es) com divergência")
+    return 1 if divergencias else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
