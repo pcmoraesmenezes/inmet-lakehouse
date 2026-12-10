@@ -1,0 +1,27 @@
+"""Os dois mapas do painel no lake: tempo, impressão digital e o SQL de cada conjunto de dados do painel AI/BI.
+
+Copiar as linhas 'mapa' para comparar com as de analise.mapas, que lê o Postgres.
+"""
+import sys
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent if "__file__" in globals() else Path.cwd()
+sys.path.insert(0, str(RAIZ))
+
+from pyspark.sql import SparkSession
+
+from analise.consultas import ORIGENS
+from analise.mapas_sql import MAPAS, resumo_do_mapa, sql_por_estacao
+from analise.medicao import medir_consulta
+
+ANO = 2024
+
+spark = SparkSession.builder.getOrCreate()
+spark.conf.set("spark.sql.session.timeZone", "UTC")
+for mapa in MAPAS:
+    sql = sql_por_estacao(mapa, "lakehouse", ORIGENS["lakehouse"], ANO)
+    print(f"mapa {mapa.arquivo} {resumo_do_mapa([tuple(r) for r in spark.sql(sql).collect()])}")
+    medida = medir_consulta(lambda: len(spark.sql(sql).collect()))
+    print(f"tempo {mapa.arquivo} p95 {medida['p95_s']} s, {'passa de 10 s' if medida['passa_de_10s'] else 'ate 10 s'}")
+    print(f"-- {mapa.pergunta}\nSELECT nome AS estacao, uf, latitude, longitude, ROUND(valor, 2) AS valor "
+          f"FROM ({sql}) t WHERE valor >= {mapa.suspeito_abaixo_de};\n")
