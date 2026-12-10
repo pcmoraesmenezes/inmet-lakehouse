@@ -76,3 +76,19 @@ tabelas:
       - {nome: arquivo, tipo: string, nulo: false}
       - {nome: ano, tipo: int, nulo: false}
       - {nome: motivos, tipo: string, nulo: false}
+  workspace.inmet.silver_ons_geracao:
+    descricao: Geração por usina e hora publicada pelo ONS, no horário de Brasília.
+    grao: uma linha por usina e hora
+    particao: ano
+    colunas:
+      - {nome: data_hora_local, tipo: timestamp, nulo: false}
+      - {nome: id_subsistema, tipo: string, nulo: true}
+      - {nome: uf, tipo: string, nulo: true}
+      - {nome: modalidade, tipo: string, nulo: true}
+      - {nome: tipo, tipo: string, nulo: true}
+      - {nome: combustivel, tipo: string, nulo: true}
+      - {nome: usina, tipo: string, nulo: true}
+      - {nome: id_ons, tipo: string, nulo: true}
+      - {nome: ceg, tipo: string, nulo: true}
+      - {nome: geracao_mwmed, tipo: double, nulo: true, unidade: MWmed}
+      - {nome: ano, tipo: int, nulo: false}
