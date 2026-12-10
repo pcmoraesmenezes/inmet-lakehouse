@@ -73,7 +73,7 @@ Before loading, `etl/entrada.py` refuses a delivery with unexpected columns, unr
 ## Limitations
 
 - Silver station metadata and the gold dimensions are rebuilt in full on every incremental run.
-- There is no scheduled job yet, and the catalog and schema names are fixed in the code.
+- The job is configured in the Databricks UI, not in the repository, and the catalog and schema names are fixed in the code.
 - Only silver is gated before the write; gold is still checked after it.
 ## Decisions
 
