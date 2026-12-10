@@ -49,3 +49,30 @@ tabelas:
       - {nome: vento_vel_ms, tipo: double, nulo: true, unidade: "m/s"}
       - {nome: arquivo, tipo: string, nulo: false}
       - {nome: ano, tipo: int, nulo: false}
+  workspace.inmet.silver_quarentena:
+    descricao: Linhas que descumprem alguma regra e ficam fora da silver_medicao, com o nome das regras.
+    grao: uma linha por linha reprovada
+    particao: ano
+    colunas:
+      - {nome: cod, tipo: string, nulo: true}
+      - {nome: data_hora_utc, tipo: timestamp, nulo: false}
+      - {nome: precip_mm, tipo: double, nulo: true, unidade: "mm"}
+      - {nome: pressao_mb, tipo: double, nulo: true, unidade: "mB"}
+      - {nome: pressao_max_mb, tipo: double, nulo: true, unidade: "mB"}
+      - {nome: pressao_min_mb, tipo: double, nulo: true, unidade: "mB"}
+      - {nome: radiacao_kjm2, tipo: double, nulo: true, unidade: "kJ/m2"}
+      - {nome: temp_ar_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: temp_orvalho_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: temp_max_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: temp_min_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: temp_orvalho_max_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: temp_orvalho_min_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: umid_max_pct, tipo: double, nulo: true, unidade: "%"}
+      - {nome: umid_min_pct, tipo: double, nulo: true, unidade: "%"}
+      - {nome: umid_pct, tipo: double, nulo: true, unidade: "%"}
+      - {nome: vento_dir_gr, tipo: double, nulo: true, unidade: "graus"}
+      - {nome: vento_rajada_ms, tipo: double, nulo: true, unidade: "m/s"}
+      - {nome: vento_vel_ms, tipo: double, nulo: true, unidade: "m/s"}
+      - {nome: arquivo, tipo: string, nulo: false}
+      - {nome: ano, tipo: int, nulo: false}
+      - {nome: motivos, tipo: string, nulo: false}

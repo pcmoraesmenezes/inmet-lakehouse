@@ -64,14 +64,15 @@ uv run --env-file .env python -m etl.rodar --ano 2016
 
 Lakehouse: add the repository as a Git folder in Databricks, download the zips into the volume with `ingest/baixar_inmet.py`, then run `databricks/02_bronze.py`, which extracts one year at a time, loads the whole country into `bronze_br` and checks it against `analise/gabarito_bronze_br.py`, a count taken straight from the zips. `03_analise_bronze.py`, `04_prata.py`, `05_ouro.py` and `06_medir_lakehouse.py` read `bronze_csv`, the MG-only table. Every layer is safe to rerun: loads replace one year at a time.
 
+Silver publishes only rows that pass the rules in `etl/qualidade.py`, which are also Delta `CHECK` constraints on `silver_medicao`. Rejected rows go to `silver_quarentena` with the names of the broken rules, and a year with more than 1% rejected is not published.
+
 `databricks/13_incremental.py` runs bronze, silver and gold only for the years whose zip differs from the last successful run in `workspace.inmet.log_rodada`. Years passed as arguments are reloaded anyway. On Free Edition the full load of the ten years took 1,661 s and reloading one year took 246 s (one run each).
 
 ## Limitations
 
 - Silver station metadata and the gold dimensions are rebuilt in full on every incremental run.
 - There is no scheduled job yet, and the catalog and schema names are fixed in the code.
-- The quality checks run after the write, not before.
-
+- Only silver is gated before the write; gold is still checked after it.
 ## Decisions
 
 Decision records are in `docs/adr/`.

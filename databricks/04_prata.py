@@ -8,18 +8,21 @@ RAIZ = Path(__file__).resolve().parent.parent if "__file__" in globals() else Pa
 sys.path.insert(0, str(RAIZ))
 
 import pandas as pd
-from pyspark.sql import SparkSession, functions as F
+from pyspark.sql import SparkSession, Window, functions as F
 from pyspark.sql.types import (BooleanType, DateType, DoubleType, IntegerType, StringType,
                                StructField, StructType)
 
 from analise import geo
 from etl.extrair import COD_NOME_DO_ARQUIVO
+from etl.qualidade import FRACAO_MAXIMA_EM_QUARENTENA, REGRAS
 from etl.transformar import COLUNAS_MEDIDA, FORMATOS_FUNDACAO, escolher_formato
 
 BRONZE = "workspace.inmet.bronze_br"
 ESTACAO = "workspace.inmet.silver_estacao_ano"
 MEDICAO = "workspace.inmet.silver_medicao"
-# Maximo de radiacao que chega ao topo da atmosfera em uma hora: 1361 W/m2 por 3600 s.
+QUARENTENA = "workspace.inmet.silver_quarentena"
+# Maximo de radiacao que chega ao topo da atmosfera em uma hora: 1361 W/m2 por 3600 s. Acima disso so a medida
+# e anulada, e o resto da linha segue.
 LIMITE_RADIACAO_KJM2 = 5000
 # None reprocessa todos os anos da bronze; numa reentrega, só o ano entregue.
 ANOS = None
@@ -97,6 +100,12 @@ def criar_tabela_medicao() -> None:
     medidas = ", ".join(f"{c} DOUBLE" for c in COLUNAS_MEDIDA)
     spark.sql(f"CREATE TABLE IF NOT EXISTS {MEDICAO} "
               f"(cod STRING, data_hora_utc TIMESTAMP, {medidas}, arquivo STRING, ano INT) USING DELTA")
+    spark.sql(f"CREATE TABLE IF NOT EXISTS {QUARENTENA} "
+              f"(cod STRING, data_hora_utc TIMESTAMP, {medidas}, arquivo STRING, ano INT, motivos STRING) USING DELTA")
+    existentes = {r.key for r in spark.sql(f"SHOW TBLPROPERTIES {MEDICAO}").collect()}
+    for nome, regra in REGRAS.items():
+        if f"delta.constraints.{nome}".lower() not in existentes:
+            spark.sql(f"ALTER TABLE {MEDICAO} ADD CONSTRAINT {nome} CHECK ({regra})")
 
 
 def preparar(ano: int):
@@ -110,6 +119,22 @@ def preparar(ano: int):
                     *medidas, "arquivo", "ano"))
 
 
+def com_motivos(df):
+    """Acrescenta em `motivos` o nome de cada regra que a linha descumpre, vazio quando passa."""
+    mesma_linha = Window.partitionBy("cod", "data_hora_utc", *COLUNAS_MEDIDA).orderBy("arquivo")
+    mesma_hora = Window.partitionBy("cod", "data_hora_utc")
+    marcado = (df.withColumn("copia", F.row_number().over(mesma_linha) > 1)
+               # Copia identica sai sozinha; hora com valores diferentes sai inteira, porque nao ha como escolher.
+               .withColumn("conflito", F.sum(F.when(~F.col("copia"), 1).otherwise(0)).over(mesma_hora) > 1))
+    falhas = [F.when(~F.expr(regra), F.lit(nome)) for nome, regra in REGRAS.items()]
+    falhas += [F.when(F.col("copia"), F.lit("linha_repetida")), F.when(F.col("conflito"), F.lit("hora_em_conflito"))]
+    return marcado.withColumn("motivos", F.concat_ws(",", *falhas)).drop("copia", "conflito")
+
+
+def gravar_ano(df, tabela: str, ano: int) -> None:
+    df.write.format("delta").mode("overwrite").option("replaceWhere", f"ano = {ano}").saveAsTable(tabela)
+
+
 def carregar_ano(ano: int) -> int:
     preparado = preparar(ano)
     sem_data = preparado.filter(F.col("data_hora_utc").isNull()).count()
@@ -119,26 +144,32 @@ def carregar_ano(ano: int) -> int:
     limpo = preparado.withColumn(
         "radiacao_kjm2", F.when(F.col("radiacao_kjm2") > LIMITE_RADIACAO_KJM2, F.lit(None)).otherwise(F.col("radiacao_kjm2")))
     alguma_medida = reduce(lambda a, b: a | b, [F.col(c).isNotNull() for c in COLUNAS_MEDIDA])
-    (limpo.filter(alguma_medida).write.format("delta").mode("overwrite")
-     .option("replaceWhere", f"ano = {ano}").saveAsTable(MEDICAO))
+    marcado = com_motivos(limpo.filter(alguma_medida))
+    reprovadas = marcado.filter(F.col("motivos") != "")
+    gravar_ano(reprovadas, QUARENTENA, ano)
+    na_quarentena, total = spark.table(QUARENTENA).filter(F.col("ano") == ano).count(), marcado.count()
+    if na_quarentena > FRACAO_MAXIMA_EM_QUARENTENA * total:
+        raise ValueError(f"{ano}: {na_quarentena} de {total} linhas reprovadas, ano nao publicado; ver {QUARENTENA}")
+    gravar_ano(marcado.filter(F.col("motivos") == "").drop("motivos"), MEDICAO, ano)
     return anuladas
 
 
 def conferir_ano(ano: int, anuladas: int) -> bool:
     bronze = spark.table(BRONZE).filter((F.col("ano") == ano) & LINHA_DE_DADO)
     prata = spark.table(MEDICAO).filter(F.col("ano") == ano)
-    na_bronze, na_prata = bronze.count(), prata.count()
-    descartadas = na_bronze - na_prata
+    quarentena = spark.table(QUARENTENA).filter(F.col("ano") == ano)
+    na_bronze, na_prata, na_quarentena = bronze.count(), prata.count(), quarentena.count()
+    sem_medidas = na_bronze - na_prata - na_quarentena
     duplicadas = prata.groupBy("cod", "data_hora_utc").count().filter("count > 1").count()
     ausentes = bronze.agg(*[F.sum(F.when(sem_medida(f"c{i:02d}"), 1).otherwise(0)).alias(nome)
                             for i, nome in zip(range(2, 19), COLUNAS_MEDIDA)]).first()
-    nulos = prata.agg(*[F.sum(F.when(F.col(nome).isNull(), 1).otherwise(0)).alias(nome)
+    nulos = prata.unionByName(quarentena.drop("motivos")).agg(*[F.sum(F.when(F.col(nome).isNull(), 1).otherwise(0)).alias(nome)
                         for nome in COLUNAS_MEDIDA]).first()
-    # Linha descartada tem todas as medidas ausentes, entao cada medida (fora a radiacao, que tambem anula o excesso) fecha a conta.
-    contas = all(ausentes[n] == nulos[n] + descartadas for n in COLUNAS_MEDIDA if n != "radiacao_kjm2")
+    # Linha sem medida tem todas as medidas ausentes, entao cada medida (fora a radiacao, que tambem anula o excesso) fecha a conta.
+    contas = all(ausentes[n] == nulos[n] + sem_medidas for n in COLUNAS_MEDIDA if n != "radiacao_kjm2")
     ok = contas and duplicadas == 0
-    print(f"{ano}: bronze {na_bronze}, prata {na_prata}, descartadas {descartadas}, radiacao anulada {anuladas}, "
-          f"duplicadas {duplicadas}, contas das medidas {'OK' if contas else 'DIVERGEM'}")
+    print(f"{ano}: bronze {na_bronze}, prata {na_prata}, sem medida {sem_medidas}, quarentena {na_quarentena}, "
+          f"radiacao anulada {anuladas}, duplicadas {duplicadas}, contas das medidas {'OK' if contas else 'DIVERGEM'}")
     return ok
 
 
