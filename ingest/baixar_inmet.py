@@ -12,11 +12,9 @@ URL = "https://portal.inmet.gov.br/uploads/dadoshistoricos/{ano}.zip"
 BLOCO = 1 << 20
 
 
-def baixar(ano: int) -> dict:
-    agora = datetime.now(timezone.utc)
-    destino = RAW / "zips" / str(ano) / f"{agora:%Y%m%dT%H%M%SZ}.zip"
+def transferir(url: str, destino: Path) -> dict:
     destino.parent.mkdir(parents=True, exist_ok=True)
-    pedido = urllib.request.Request(URL.format(ano=ano), headers={"User-Agent": "Mozilla/5.0"})
+    pedido = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     sha = hashlib.sha256()
     with urllib.request.urlopen(pedido, timeout=120) as resp, destino.open("wb") as saida:
         esperado = int(resp.headers["Content-Length"])
@@ -27,26 +25,29 @@ def baixar(ano: int) -> dict:
     tamanho = destino.stat().st_size
     if tamanho != esperado:
         destino.unlink()
-        raise RuntimeError(f"{ano}: recebidos {tamanho} de {esperado} bytes")
-    return {
-        "ano": ano,
-        "url": URL.format(ano=ano),
-        "arquivo": str(destino.relative_to('/Volumes/workspace/inmet/raw')),
-        "bytes": tamanho,
-        "sha256": sha.hexdigest(),
-        "last_modified": ultima_mod,
-        "baixado_em": agora.isoformat(timespec="seconds"),
-    }
+        raise RuntimeError(f"{url}: recebidos {tamanho} de {esperado} bytes")
+    return {"url": url, "bytes": tamanho, "sha256": sha.hexdigest(), "last_modified": ultima_mod}
+
+
+def baixar(ano: int) -> dict:
+    agora = datetime.now(timezone.utc)
+    destino = RAW / "zips" / str(ano) / f"{agora:%Y%m%dT%H%M%SZ}.zip"
+    return {"ano": ano, **transferir(URL.format(ano=ano), destino), "arquivo": str(destino.relative_to(RAW)),
+            "baixado_em": agora.isoformat(timespec="seconds")}
+
+
+def registrar(manifesto: Path, registro: dict) -> None:
+    linhas = manifesto.read_text(encoding="utf-8") if manifesto.exists() else ""
+    tmp = manifesto.with_name(manifesto.name + ".tmp")
+    tmp.write_text(linhas + json.dumps(registro, ensure_ascii=False) + "\n", encoding="utf-8")
+    tmp.replace(manifesto)
 
 
 def main(anos: list[int]) -> None:
     RAW.mkdir(exist_ok=True)
     for ano in anos:
         registro = baixar(ano)
-        linhas = MANIFESTO.read_text(encoding="utf-8") if MANIFESTO.exists() else ""
-        tmp = MANIFESTO.with_name(MANIFESTO.name + ".tmp")
-        tmp.write_text(linhas + json.dumps(registro, ensure_ascii=False) + "\n", encoding="utf-8")
-        tmp.replace(MANIFESTO)
+        registrar(MANIFESTO, registro)
         print(f"{ano}: {registro['bytes']} bytes, sha256 {registro['sha256'][:16]}, Last-Modified {registro['last_modified']}")
 
 
