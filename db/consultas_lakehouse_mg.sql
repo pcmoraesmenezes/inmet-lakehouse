@@ -7,6 +7,11 @@ SET TIME ZONE 'UTC';
   WHERE cod = 'A502'
   ORDER BY ano_inicio;
 
+  SELECT
+    (SELECT COUNT(*) FROM workspace.inmet.gold_dim_estacao WHERE uf = 'MG') AS dim_mg,
+    (SELECT COUNT(*) FROM workspace.inmet.gold_fato_medicao_hora m
+       JOIN workspace.inmet.gold_dim_estacao e ON e.estacao_sk = m.estacao_sk
+     WHERE e.uf = 'MG') AS fato_mg;
 
 
 -- Q1: As 20 estações com maior radiação média em um ano | consumidor: analista de recurso

@@ -1,0 +1,214 @@
+{
+  "datasets": [
+    {
+      "name": "cc9c1413",
+      "displayName": "Solar Radiation Measurements by Station and Region",
+      "config": {
+        "version": "1.1",
+        "source": "\nSELECT nome AS estacao, uf, latitude, longitude, ROUND(valor, 2) AS valor FROM (SELECT cod, nome, uf, regiao, latitude, longitude, soma, divisor, soma / divisor AS valor FROM (SELECT cod, nome, uf, regiao, latitude, longitude, SUM(soma) AS soma, COUNT(*) * 3600 AS divisor FROM (SELECT e.cod, e.nome, e.uf, e.regiao, e.lat AS latitude, e.lon AS longitude, sum(cast(round(m.radiacao_kjm2, 1) as decimal(14, 1))) AS soma, COUNT(m.radiacao_kjm2) AS horas FROM workspace.inmet.gold_fato_medicao_hora m JOIN workspace.inmet.gold_dim_estacao e ON e.estacao_sk = m.estacao_sk WHERE m.data_hora_utc >= '2024-01-01' AND m.data_hora_utc < '2025-01-01' GROUP BY e.cod, e.nome, e.uf, e.regiao, e.lat, e.lon, CAST(m.data_hora_utc AS DATE) HAVING COUNT(CASE WHEN m.radiacao_kjm2 > 0 THEN 1 END) >= 10) d GROUP BY cod, nome, uf, regiao, latitude, longitude HAVING COUNT(*) >= 330) s) t WHERE valor >= 3",
+        "dimensions": [
+          {
+            "expr": "source.*"
+          }
+        ],
+        "measures": [
+          {
+            "name": "count",
+            "expr": "COUNT(*)",
+            "comment": "Represents the total number of rows in the dataset. Use this measure to count all",
+            "displayName": "Count"
+          }
+        ]
+      }
+    },
+    {
+      "name": "087478dd",
+      "displayName": "Annual wind speed averages by station and location",
+      "config": {
+        "version": "1.1",
+        "source": " SELECT nome AS estacao, uf, latitude, longitude, ROUND(valor, 2) AS valor FROM (SELECT cod, nome, uf, regiao, latitude, longitude, soma, divisor, soma / divisor AS valor FROM (SELECT cod, nome, uf, regiao,    \n  latitude, longitude, SUM(soma) AS soma, SUM(horas) AS divisor FROM (SELECT e.cod, e.nome, e.uf, e.regiao, e.lat AS latitude, e.lon AS longitude, sum(cast(round(m.vento_vel_ms, 1) as decimal(14, 1))) AS soma,  \n  COUNT(m.vento_vel_ms) AS horas FROM workspace.inmet.gold_fato_medicao_hora m JOIN workspace.inmet.gold_dim_estacao e ON e.estacao_sk = m.estacao_sk WHERE m.data_hora_utc >= '2024-01-01' AND m.data_hora_utc <  \n  '2025-01-01' GROUP BY e.cod, e.nome, e.uf, e.regiao, e.lat, e.lon, CAST(m.data_hora_utc AS DATE) HAVING COUNT(m.vento_vel_ms) >= 18) d GROUP BY cod, nome, uf, regiao, latitude, longitude HAVING COUNT(*) >=    \n  330) s) t WHERE valor >= 0.3",
+        "dimensions": [
+          {
+            "expr": "source.*"
+          }
+        ],
+        "measures": [
+          {
+            "name": "count",
+            "expr": "COUNT(*)",
+            "comment": "Represents the total number of rows in the dataset. Use this measure to count all",
+            "displayName": "Count"
+          }
+        ]
+      }
+    }
+  ],
+  "pages": [
+    {
+      "name": "06817bcf",
+      "displayName": "Untitled page",
+      "layout": [
+        {
+          "widget": {
+            "name": "onde-venta-mais-no-brasil",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "087478dd",
+                  "fields": [
+                    {
+                      "name": "valor",
+                      "expression": "`valor`"
+                    },
+                    {
+                      "name": "latitude",
+                      "expression": "`latitude`"
+                    },
+                    {
+                      "name": "longitude",
+                      "expression": "`longitude`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": false,
+                "title": {
+                  "value": "Onde venta mais no Brasil?",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "mark": {
+                "shape": "star"
+              },
+              "widgetType": "symbol-map",
+              "encodings": {
+                "coordinates": {
+                  "latitude": {
+                    "fieldName": "latitude"
+                  },
+                  "longitude": {
+                    "fieldName": "longitude"
+                  }
+                },
+                "color": {
+                  "fieldName": "valor",
+                  "displayName": "metros por segundo",
+                  "scale": {
+                    "type": "quantitative",
+                    "colorRamp": {
+                      "mode": "single-hue",
+                      "baseColor": {
+                        "themeColorType": "visualizationColors",
+                        "position": 6
+                      }
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 11,
+            "width": 12,
+            "height": 9
+          }
+        },
+        {
+          "widget": {
+            "name": "onde-bate-mais-sol-no-brasil",
+            "queries": [
+              {
+                "name": "main_query",
+                "query": {
+                  "datasetName": "cc9c1413",
+                  "fields": [
+                    {
+                      "name": "valor",
+                      "expression": "`valor`"
+                    },
+                    {
+                      "name": "latitude",
+                      "expression": "`latitude`"
+                    },
+                    {
+                      "name": "longitude",
+                      "expression": "`longitude`"
+                    }
+                  ],
+                  "disaggregated": true
+                }
+              }
+            ],
+            "spec": {
+              "frame": {
+                "showTitle": true,
+                "showDescription": false,
+                "title": {
+                  "value": "Onde bate mais sol no Brasil?",
+                  "fields": []
+                }
+              },
+              "version": 2,
+              "mark": {
+                "opacity": 0.87
+              },
+              "widgetType": "symbol-map",
+              "encodings": {
+                "coordinates": {
+                  "latitude": {
+                    "fieldName": "latitude"
+                  },
+                  "longitude": {
+                    "fieldName": "longitude"
+                  }
+                },
+                "color": {
+                  "fieldName": "valor",
+                  "displayName": "kWh por m²",
+                  "scale": {
+                    "type": "quantitative",
+                    "colorRamp": {
+                      "mode": "single-hue",
+                      "baseColor": {
+                        "themeColorType": "visualizationColors",
+                        "position": 4
+                      }
+                    }
+                  }
+                }
+              },
+              "data": {
+                "queryName": "main_query"
+              }
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 11
+          }
+        }
+      ],
+      "pageType": "PAGE_TYPE_CANVAS",
+      "layoutVersion": "GRID_V1"
+    }
+  ],
+  "uiSettings": {
+    "theme": {
+      "widgetHeaderAlignment": "ALIGNMENT_UNSPECIFIED"
+    },
+    "applyModeEnabled": false
+  }
+}
