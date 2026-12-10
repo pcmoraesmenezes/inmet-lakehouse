@@ -57,8 +57,8 @@ def main() -> int:
             cur.execute(sql_por_estacao(mapa, "postgres", origem, ano))
             registros = cur.fetchall()
             print(f"mapa {mapa.arquivo} {resumo_do_mapa(registros)}")
-            colunas = ["cod", "nome", "uf", "regiao", "lat", "lon", "valor"]
-            todas = pd.DataFrame(registros, columns=colunas).astype({"valor": float})
+            colunas = ["cod", "nome", "uf", "regiao", "lat", "lon", "soma", "divisor", "valor"]
+            todas = pd.DataFrame(registros, columns=colunas).astype({"valor": float}).sort_values("cod")
             estacoes = todas[todas.valor >= mapa.suspeito_abaixo_de]
             desenhar(mapa, estacoes, len(todas) - len(estacoes), ano)
             print(f"{mapa.arquivo}: {len(estacoes)} no mapa, {len(todas) - len(estacoes)} suspeitas, "
