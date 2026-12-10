@@ -112,7 +112,8 @@ def carregar(anos: list[int], manifesto: dict, duracao: dict[int, float], modulo
     def na_entrada(ano: int) -> None:
         dos_arquivos, estacoes = entrada.inspecionar(entrada.ler_zip(Path(bronze.RAW) / manifesto[ano]["arquivo"]))
         problemas.extend(f"{ano}: {p}" for p in dos_arquivos)
-        if ano not in aceitar:
+        # Arquivo recusado fica de fora das estações lidas e pareceria estação sumida.
+        if ano not in aceitar and not dos_arquivos:
             problemas.extend(f"{ano}: {p}" for p in entrada.problemas_da_republicacao(estacoes, publicadas(prata, ano)))
 
     for ano in anos:
