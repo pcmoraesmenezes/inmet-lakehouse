@@ -1,0 +1,100 @@
+"""Injeta as 8 falhas numa cópia de três estações reais e confere que cada uma é detectada e não chega à ouro.
+
+Roda o pipeline de verdade apontado para o schema de teste; as tabelas de workspace.inmet não são tocadas.
+"""
+import hashlib
+import importlib.util
+import shutil
+import sys
+import zipfile
+from collections import defaultdict
+from pathlib import Path
+
+PASTA = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
+sys.path.insert(0, str(PASTA.parent))
+
+from pyspark.sql import SparkSession
+
+from etl import entrada, falhas
+from ingest import extrair_zip
+
+SCHEMA = "workspace.inmet_falhas"
+VOLUME = Path("/Volumes/workspace/inmet/raw")
+RAW_TESTE = VOLUME / "falhas"
+ANO = 2024
+ESTACOES = ("A502", "A505", "A507")
+
+spark = SparkSession.builder.getOrCreate()
+spec = importlib.util.spec_from_file_location("incremental", PASTA / "13_incremental.py")
+incremental = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(incremental)
+
+
+def etapas_de_teste(rotulo: str) -> tuple:
+    bronze, prata, ouro = incremental.etapas()
+    bronze.RAW, bronze.CSV_DIR, bronze.TABELA = str(RAW_TESTE), f"{RAW_TESTE}/csv_{rotulo}", f"{SCHEMA}.bronze"
+    prata.BRONZE, prata.ESTACAO = bronze.TABELA, f"{SCHEMA}.estacao_ano"
+    prata.MEDICAO, prata.QUARENTENA = f"{SCHEMA}.medicao", f"{SCHEMA}.quarentena"
+    ouro.ESTACAO_ANO, ouro.MEDICAO = prata.ESTACAO, prata.MEDICAO
+    ouro.DIM_ESTACAO, ouro.DIM_DATA = f"{SCHEMA}.dim_estacao", f"{SCHEMA}.dim_data"
+    ouro.DIM_HORA, ouro.FATO = f"{SCHEMA}.dim_hora", f"{SCHEMA}.fato"
+    return bronze, prata, ouro
+
+
+def amostra() -> dict[str, bytes]:
+    registro = extrair_zip.ler_manifesto(VOLUME)[ANO]
+    return {nome: conteudo for nome, conteudo in entrada.ler_zip(VOLUME / registro["arquivo"])
+            if "_MG_" in nome and nome.split("_")[3] in ESTACOES}
+
+
+def entregar(arquivos: dict[str, bytes], rotulo: str) -> None:
+    # O volume não aceita a escrita aleatória que o zip faz: monta no disco local e copia.
+    local = Path(f"/tmp/falhas_{rotulo}.zip")
+    with zipfile.ZipFile(local, "w", zipfile.ZIP_DEFLATED) as z:
+        for nome, conteudo in arquivos.items():
+            z.writestr(nome, conteudo)
+    shutil.copyfile(local, RAW_TESTE / f"{rotulo}.zip")
+    registro = {"arquivo": f"{rotulo}.zip", "sha256": hashlib.sha256(local.read_bytes()).hexdigest()}
+    incremental.carregar([ANO], {ANO: registro}, defaultdict(float), etapas_de_teste(rotulo))
+
+
+def na_ouro():
+    return spark.sql(f"SELECT count(*) AS linhas, round(sum(temp_ar_c), 1) AS temperatura, "
+                     f"round(sum(vento_vel_ms), 1) AS vento, max(temp_ar_c) AS maxima, "
+                     f"(SELECT round(sum(alt), 2) FROM {SCHEMA}.dim_estacao) AS altitude FROM {SCHEMA}.fato").first()
+
+
+def main() -> None:
+    spark.sql(f"DROP SCHEMA IF EXISTS {SCHEMA} CASCADE")
+    spark.sql(f"CREATE SCHEMA {SCHEMA}")
+    shutil.rmtree(RAW_TESTE, ignore_errors=True)
+    RAW_TESTE.mkdir()
+    bons = amostra()
+    entregar(bons, "base")
+    base = na_ouro()
+    resultado = []
+    for falha in falhas.FALHAS:
+        nome, como = falha.__name__, ""
+        try:
+            entregar(falha(bons), nome)
+        except entrada.EntradaRecusada as e:
+            como = f"ano recusado: {e}"
+        else:
+            motivos = spark.sql(f"SELECT motivos FROM {SCHEMA}.quarentena").collect()
+            if motivos:
+                como = f"quarentena: {sorted({m.motivos for m in motivos})}"
+        agora = na_ouro()
+        if nome == "valor_fora_de_faixa":
+            limpa = agora.linhas == base.linhas - 1 and agora.maxima <= 60
+        else:
+            limpa = agora == base
+        resultado.append((nome, bool(como), limpa))
+        print(f"\n{nome}: {como or 'NAO DETECTADA'} | ouro {'sem a falha' if limpa else 'CONTAMINADA'}\n")
+    detectadas, limpas = sum(d for _, d, _ in resultado), sum(l for _, _, l in resultado)
+    print(f"{detectadas} de {len(resultado)} detectadas, {len(resultado) - limpas} chegaram à ouro")
+    if detectadas < len(resultado) or limpas < len(resultado):
+        raise SystemExit("alguma falha passou")
+
+
+if __name__ == "__main__":
+    main()

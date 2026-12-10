@@ -66,6 +66,8 @@ Lakehouse: add the repository as a Git folder in Databricks, download the zips i
 
 Silver publishes only rows that pass the rules in `etl/qualidade.py`, which are also Delta `CHECK` constraints on `silver_medicao`. Rejected rows go to `silver_quarentena` with the names of the broken rules, and a year with more than 1% rejected is not published.
 
+Before loading, `etl/entrada.py` refuses a delivery with unexpected columns, unreadable dates, a cut file or a station copied under another code, and compares it with what is published (moved station, missing rows, yearly means outside 0.8 to 1.25 times the median, which is how a silent unit swap shows). `databricks/15_falhas.py` injects eight faults into a test schema.
+
 `databricks/13_incremental.py` runs bronze, silver and gold only for the years whose zip differs from the last successful run in `workspace.inmet.log_rodada`. Years passed as arguments are reloaded anyway. On Free Edition the full load of the ten years took 1,661 s and reloading one year took 246 s (one run each).
 
 ## Limitations

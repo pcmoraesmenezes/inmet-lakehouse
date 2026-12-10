@@ -7,18 +7,25 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from statistics import median
+from types import SimpleNamespace
 
 PASTA = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
 sys.path.insert(0, str(PASTA.parent))
 
-from pyspark.sql import SparkSession
+from pyspark.sql import SparkSession, functions as F
 
 from analise import gabarito_bronze_br
+from etl import entrada
 from etl.incremental import anos_pendentes
+from etl.qualidade import REGRAS
+from etl.transformar import COLUNAS_MEDIDA
 from ingest import extrair_zip
 
 # Anos a refazer mesmo sem mudança, além dos passados como argumento.
 FORCAR: tuple[int, ...] = ()
+# Anos em que a diferença para o publicado foi conferida e vale. Não dispensa a conferência dos arquivos.
+ACEITAR: tuple[int, ...] = ()
 LOG = "workspace.inmet.log_rodada"
 ESQUEMA_LOG = ("rodada STRING, ano INT, sha256 STRING, linhas BIGINT, status STRING, erro STRING, "
                "duracao_s DOUBLE, registrado_em TIMESTAMP")
@@ -46,8 +53,43 @@ def conferido(ok: bool, o_que: str) -> None:
         raise RuntimeError(f"conferencia falhou: {o_que}")
 
 
-def carregar(anos: list[int], manifesto: dict, duracao: dict[int, float]) -> None:
-    bronze, prata, ouro = etapa("02_bronze.py"), etapa("04_prata.py"), etapa("05_ouro.py")
+def etapas() -> tuple:
+    return etapa("02_bronze.py"), etapa("04_prata.py"), etapa("05_ouro.py")
+
+
+def publicadas(prata, ano: int) -> dict:
+    if not spark.catalog.tableExists(prata.MEDICAO):
+        return {}
+    linhas = {r.cod: r["count"] for r in
+              spark.table(prata.MEDICAO).filter(F.col("ano") == ano).groupBy("cod").count().collect()}
+    nan = float("nan")
+    return {r.cod: SimpleNamespace(lat=nan if r.lat is None else r.lat, lon=nan if r.lon is None else r.lon,
+                                   alt=nan if r.alt is None else r.alt, linhas=linhas.get(r.cod, 0))
+            for r in spark.table(prata.ESTACAO).filter(F.col("ano") == ano).collect()}
+
+
+def medias_por_ano(df) -> list[dict]:
+    # Valor fora de faixa vai para a quarentena e não pode deslocar a média.
+    medias = [F.avg(F.when(F.expr(REGRAS[f"faixa_{c}"]), F.col(c))).alias(c) for c in COLUNAS_MEDIDA]
+    return [r.asDict() for r in df.groupBy("ano").agg(*medias).collect()]
+
+
+def referencia_publicada(prata) -> dict:
+    if not spark.catalog.tableExists(prata.MEDICAO):
+        return {}
+    anos = medias_por_ano(spark.table(prata.MEDICAO))
+    return {c: median(valores) for c in COLUNAS_MEDIDA if (valores := [a[c] for a in anos if a[c] is not None])}
+
+
+def recusar(problemas: list[str]) -> None:
+    if problemas:
+        for problema in problemas:
+            print(f"recusado: {problema}")
+        raise entrada.EntradaRecusada(f"{len(problemas)} problema(s) na entrega; primeiro: {problemas[0]}")
+
+
+def carregar(anos: list[int], manifesto: dict, duracao: dict[int, float], modulos: tuple, aceitar: tuple = ()) -> None:
+    bronze, prata, ouro = modulos
 
     def cronometrar(ano: int, trabalho) -> None:
         inicio = time.monotonic()
@@ -65,9 +107,29 @@ def carregar(anos: list[int], manifesto: dict, duracao: dict[int, float]) -> Non
         ouro.carregar_fato(ano)
         conferido(ouro.conferir_ano(ano), f"ouro de {ano}")
 
+    problemas = []
+
+    def na_entrada(ano: int) -> None:
+        dos_arquivos, estacoes = entrada.inspecionar(entrada.ler_zip(Path(bronze.RAW) / manifesto[ano]["arquivo"]))
+        problemas.extend(f"{ano}: {p}" for p in dos_arquivos)
+        if ano not in aceitar:
+            problemas.extend(f"{ano}: {p}" for p in entrada.problemas_da_republicacao(estacoes, publicadas(prata, ano)))
+
+    for ano in anos:
+        cronometrar(ano, lambda: na_entrada(ano))
+    recusar(problemas)
+
     bronze.criar_tabela()
     for ano in anos:
         cronometrar(ano, lambda: na_bronze(ano))
+
+    # A referência é lida antes de a prata regravar qualquer ano.
+    referencia = referencia_publicada(prata)
+    for ano in anos:
+        if ano not in aceitar and referencia:
+            medias = medias_por_ano(prata.preparar(ano))[0]
+            problemas.extend(f"{ano}: {p}" for p in entrada.problemas_de_unidade(medias, referencia))
+    recusar(problemas)
 
     prata.gravar_estacoes()
     conferido(prata.conferir_estacoes(), "estacoes da prata")
@@ -105,7 +167,7 @@ def main(forcar: tuple[int, ...] = ()) -> None:
     rodada = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     duracao = dict.fromkeys(anos, 0.0)
     try:
-        carregar(anos, manifesto, duracao)
+        carregar(anos, manifesto, duracao, etapas(), ACEITAR)
     except BaseException as e:
         registrar(rodada, anos, manifesto, duracao, f"{type(e).__name__}: {e}"[:500])
         raise
