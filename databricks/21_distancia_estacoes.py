@@ -1,4 +1,4 @@
-"""Mede a que distância da geração eólica e solar há estação com dado, para escolher o limite da junção."""
+"""Mede a que distância da geração eólica e solar há estação com dado e grava a junção com o limite escolhido."""
 import sys
 from pathlib import Path
 
@@ -9,6 +9,7 @@ import pandas as pd
 from pyspark.sql import SparkSession, functions as F
 
 from etl import proximidade
+from etl.dimensao import nativo
 
 GERACAO = "workspace.inmet.silver_ons_geracao"
 LIGACAO = "workspace.inmet.silver_ons_usina_local"
@@ -18,6 +19,10 @@ LIMITES_KM = [10, 25, 50, 75, 100, 150, 200]
 # Dia com dado: 18 horas de vento, ou 10 horas com radiacao positiva. Os mesmos cortes dos mapas do painel.
 MEDIDA_DO_TIPO = {"EOLIELÉTRICA": "dias_vento", "FOTOVOLTAICA": "dias_sol"}
 DIAS_MINIMOS = [330, 183]
+# Limite e exigencia da junção gravada.
+LIMITE_KM = 100
+DIAS_DA_JUNCAO = 183
+TABELA = "workspace.inmet.silver_ons_estacao"
 
 spark = SparkSession.builder.getOrCreate()
 spark.conf.set("spark.sql.session.timeZone", "UTC")
@@ -45,6 +50,13 @@ def estacoes() -> pd.DataFrame:
     return dias.join(locais, ["cod", "ano"]).toPandas()
 
 
+def gravar(tabela: pd.DataFrame) -> None:
+    linhas = [tuple(None if pd.isna(v) else nativo(v) for v in r) for r in tabela.itertuples(index=False)]
+    esquema = "tipo string, unidade string, ano int, estacao string, km double"
+    (spark.createDataFrame(linhas, schema=esquema).write.format("delta").mode("overwrite")
+     .option("overwriteSchema", "true").saveAsTable(TABELA))
+
+
 def main() -> None:
     pontos = proximidade.pontos_por_ano(geracao_por_ano(), ligacao())
     todas = estacoes()
@@ -53,6 +65,10 @@ def main() -> None:
     for minimo in DIAS_MINIMOS:
         medidas = pd.concat([proximidade.mais_proxima(pontos[pontos.tipo == tipo], todas[todas[medida] >= minimo])
                              for tipo, medida in MEDIDA_DO_TIPO.items()], ignore_index=True)
+        if minimo == DIAS_DA_JUNCAO:
+            tabela = proximidade.juncao(medidas, LIMITE_KM)
+            gravar(tabela)
+            print(f"\n{TABELA}: {len(tabela)} linhas, {int(tabela.estacao.notna().sum())} com estação até {LIMITE_KM} km")
         print(f"\nestação com ao menos {minimo} dias de dado no ano")
         print("percentual da energia com estação até:")
         print(proximidade.cobertura(medidas, LIMITES_KM).to_string())

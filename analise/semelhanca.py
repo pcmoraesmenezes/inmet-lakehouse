@@ -1,0 +1,86 @@
+"""Quanto duas estações do INMET se parecem conforme a distância, sem o ciclo diário e sazonal.
+
+Lê o Postgres ajustado. Uso: PG_DB=inmet_br_ajustado uv run --group analise --env-file .env python -m analise.semelhanca
+"""
+import io
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from etl.proximidade import distancias_km
+
+ANO = 2024
+FAIXAS_KM = [0, 25, 50, 75, 100, 150, 200]
+HORAS_EM_COMUM = 2000
+DIAS_EM_COMUM = 180
+SAIDA = Path(__file__).resolve().parent / "medidas" / f"semelhanca_estacoes_{ANO}.json"
+
+
+def sem_ciclo(quadro: pd.DataFrame) -> pd.DataFrame:
+    """Tira a média de cada estação por mês e hora: o que sobra é o tempo daquele dia."""
+    return quadro - quadro.groupby([quadro.index.month, quadro.index.hour]).transform("mean")
+
+
+def por_dia(quadro: pd.DataFrame, horas_minimas: int) -> pd.DataFrame:
+    dias = quadro.groupby(quadro.index.normalize())
+    media = dias.mean().where(dias.count() >= horas_minimas)
+    return media - media.groupby(media.index.month).transform("mean")
+
+
+def por_faixa(correlacao: pd.DataFrame, locais: pd.DataFrame) -> list[dict]:
+    codigos = correlacao.columns
+    lat, lon = locais.lat[codigos].to_numpy(float), locais.lon[codigos].to_numpy(float)
+    matriz = correlacao.to_numpy()
+    pares = [(distancias_km(lat[i], lon[i], lat[i + 1:], lon[i + 1:]), matriz[i, i + 1:]) for i in range(len(codigos) - 1)]
+    km = np.concatenate([p[0] for p in pares])
+    r = np.concatenate([p[1] for p in pares])
+    resultado = []
+    for de, ate in zip(FAIXAS_KM, FAIXAS_KM[1:]):
+        na_faixa = r[(km > de) & (km <= ate) & ~np.isnan(r)]
+        if len(na_faixa):
+            resultado.append({"de_km": de, "ate_km": ate, "pares": int(len(na_faixa)),
+                              "mediana": round(float(np.median(na_faixa)), 2),
+                              "quartil_baixo": round(float(np.quantile(na_faixa, 0.25)), 2)})
+    return resultado
+
+
+def ler(consulta: str) -> pd.DataFrame:
+    from etl import conexao
+
+    texto = io.BytesIO()
+    with conexao.abrir() as banco, banco.cursor().copy(f"COPY ({consulta}) TO STDOUT WITH CSV HEADER") as copia:
+        for bloco in copia:
+            texto.write(bloco)
+    texto.seek(0)
+    return pd.read_csv(texto)
+
+
+def main() -> None:
+    medicoes = ler("SELECT cod, data_hora_utc, vento_vel_ms, radiacao_kjm2 FROM dw.medicao "
+                   f"WHERE data_hora_utc >= '{ANO}-01-01' AND data_hora_utc < '{ANO + 1}-01-01'")
+    medicoes["data_hora_utc"] = pd.to_datetime(medicoes.data_hora_utc)
+    locais = ler("SELECT cod, latitude AS lat, longitude AS lon FROM dw.estacao").set_index("cod")
+
+    resultado = {"ano": ANO}
+    # Radiacao so de dia: a noite zerada faria todo par parecer igual.
+    radiacao = medicoes.radiacao_kjm2.where((medicoes.radiacao_kjm2 > 0) & (medicoes.radiacao_kjm2 <= 5000))
+    for nome, valores, horas_do_dia in (("vento", medicoes.vento_vel_ms, 18), ("radiacao", radiacao, 10)):
+        quadro = (medicoes.assign(valor=valores)
+                  .pivot(index="data_hora_utc", columns="cod", values="valor").astype("float32"))
+        quadro = quadro.loc[:, quadro.count() >= HORAS_EM_COMUM]
+        quadro = quadro[quadro.columns.intersection(locais.index)]
+        resultado[nome] = {
+            "estacoes": int(quadro.shape[1]),
+            "hora": por_faixa(sem_ciclo(quadro).corr(min_periods=HORAS_EM_COMUM), locais),
+            "dia": por_faixa(por_dia(quadro, horas_do_dia).corr(min_periods=DIAS_EM_COMUM), locais),
+        }
+        for escala in ("hora", "dia"):
+            print(f"{nome}, correlação por {escala}, {resultado[nome]['estacoes']} estações")
+            print(pd.DataFrame(resultado[nome][escala]).to_string(index=False), flush=True)
+    SAIDA.write_text(json.dumps(resultado, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

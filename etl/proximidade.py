@@ -38,6 +38,15 @@ def mais_proxima(pontos: pd.DataFrame, estacoes: pd.DataFrame) -> pd.DataFrame:
     return pontos.assign(estacao=[c for c, _ in achados], km=[k for _, k in achados])
 
 
+def juncao(medidas: pd.DataFrame, limite_km: float) -> pd.DataFrame:
+    """Uma linha por unidade e ano, com a estação e a distância só quando ela está dentro do limite."""
+    fora = ~(medidas.km <= limite_km)
+    tabela = medidas[["tipo", "unidade", "ano", "estacao", "km"]].copy()
+    tabela.loc[fora, "estacao"] = None
+    tabela.loc[fora, "km"] = float("nan")
+    return tabela
+
+
 def cobertura(medidas: pd.DataFrame, limites: list[int]) -> pd.DataFrame:
     """Percentual da energia de cada tipo com estação até cada limite."""
     total = medidas.groupby("tipo").mwh.sum()

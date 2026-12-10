@@ -92,6 +92,16 @@ tabelas:
       - {nome: ceg, tipo: string, nulo: true}
       - {nome: geracao_mwmed, tipo: double, nulo: true, unidade: MWmed}
       - {nome: ano, tipo: int, nulo: false}
+  workspace.inmet.silver_ons_estacao:
+    descricao: Estação do INMET mais próxima de cada unidade de geração em cada ano, quando há uma com dado dentro do limite.
+    grao: uma linha por unidade e ano
+    chave: [unidade, ano]
+    colunas:
+      - {nome: tipo, tipo: string, nulo: false}
+      - {nome: unidade, tipo: string, nulo: false}
+      - {nome: ano, tipo: int, nulo: false}
+      - {nome: estacao, tipo: string, nulo: true}
+      - {nome: km, tipo: double, nulo: true, unidade: km}
   workspace.inmet.silver_ons_usina_local:
     descricao: Usinas por trás de cada unidade de geração eólica e solar, com a vigência no conjunto e o local no SIGA.
     grao: uma linha por unidade de geração, usina e período de vigência

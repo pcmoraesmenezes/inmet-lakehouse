@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from analise.geo import distancia_km
-from etl.proximidade import cobertura, distancias_km, mais_proxima, pontos_por_ano
+from etl.proximidade import cobertura, distancias_km, juncao, mais_proxima, pontos_por_ano
 
 
 def test_distancia_e_a_mesma_do_calculo_ponto_a_ponto():
@@ -26,6 +26,14 @@ def test_estacao_so_vale_no_ano_em_que_tinha_dado():
     medida = mais_proxima(pontos, estacoes)
     assert list(medida.estacao[:2]) == ["LONGE", "PERTO"]
     assert pd.isna(medida.estacao[2]) and np.isnan(medida.km[2])
+
+
+def test_juncao_esvazia_a_estacao_alem_do_limite():
+    medidas = pd.DataFrame({"tipo": ["E"] * 3, "unidade": ["a", "b", "c"], "ano": [2020] * 3,
+                            "estacao": ["X", "Y", None], "km": [100.0, 100.1, np.nan]})
+    tabela = juncao(medidas, 100)
+    assert list(tabela.estacao.isna()) == [False, True, True]
+    assert tabela.km.isna().sum() == 2
 
 
 def test_cobertura_pesa_pela_energia_e_conta_quem_nao_tem_estacao_como_fora():
