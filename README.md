@@ -70,6 +70,8 @@ Before loading, `etl/entrada.py` refuses a delivery with unexpected columns, unr
 
 `ingest/baixar_ons.py` downloads the hourly generation per plant published by ONS (2016 to 2024, Parquet) into the same volume, with its own manifest.
 
+`ingest/baixar_siga.py` downloads the ANEEL registry of generation plants (SIGA, ODbL licence), used to locate the plants behind the ONS generation.
+
 `databricks/13_incremental.py` runs bronze, silver and gold only for the years whose zip differs from the last successful run in `workspace.inmet.log_rodada`. Years passed as arguments are reloaded anyway. On Free Edition the full load of the ten years took 1,661 s and reloading one year took 246 s (one run each).
 
 ## Limitations
