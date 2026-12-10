@@ -26,10 +26,12 @@ spark = SparkSession.builder.getOrCreate()
 def criar_tabela() -> None:
     colunas = ", ".join(f"{c} STRING" for c in COLUNAS)
     spark.sql(f"CREATE TABLE IF NOT EXISTS {TABELA} "
-              f"(arquivo STRING, uf STRING, ano INT, ingestao_em TIMESTAMP, {colunas}) USING DELTA")
+              f"(arquivo STRING, uf STRING, ano INT, ingestao_em TIMESTAMP, {colunas}, sha256 STRING) USING DELTA")
+    if "sha256" not in spark.table(TABELA).columns:
+        spark.sql(f"ALTER TABLE {TABELA} ADD COLUMNS (sha256 STRING)")
 
 
-def ler_ano(ano: int):
+def ler_ano(ano: int, sha256: str):
     leitura = (
         spark.read.schema(SCHEMA)
         .option("sep", ";")
@@ -44,15 +46,16 @@ def ler_ano(ano: int):
         F.lit(ano).alias("ano"),
         F.current_timestamp().alias("ingestao_em"),
         *COLUNAS,
+        F.lit(sha256).alias("sha256"),
     )
 
 
-def carregar_ano(ano: int, tentativas: int = 5, espera: int = 10) -> None:
+def carregar_ano(ano: int, sha256: str, tentativas: int = 5, espera: int = 10) -> None:
     # O FUSE do volume confirma a escrita antes de o arquivo estar no storage na nuvem: um CSV
     # recem-extraido pode dar FAILED_READ_FILE nos executores. Espera e le o ano de novo ate propagar.
     for tentativa in range(1, tentativas + 1):
         try:
-            (ler_ano(ano).write.format("delta").mode("overwrite")
+            (ler_ano(ano, sha256).write.format("delta").mode("overwrite")
              .option("replaceWhere", f"ano = {ano}").saveAsTable(TABELA))
             return
         except Exception as e:
@@ -89,19 +92,23 @@ def mostrar_cabecalhos(anos: list[int]) -> None:
      .groupBy("ano", "c00", "c01").count().orderBy("ano").show(truncate=False))
 
 
+def rodar_ano(ano: int, registro: dict, gabarito: dict) -> bool:
+    # A extracao pula arquivo de mesmo tamanho: sobra de um zip anterior passaria por atual.
+    shutil.rmtree(f"{CSV_DIR}/{ano}", ignore_errors=True)
+    extrair_zip.extrair_ano(Path(RAW), ano, registro, Path(CSV_DIR), UF)
+    carregar_ano(ano, registro["sha256"])
+    ok = conferir_ano(ano, gabarito)
+    if ok:
+        shutil.rmtree(f"{CSV_DIR}/{ano}")
+    return ok
+
+
 def main() -> None:
     criar_tabela()
     manifesto = extrair_zip.ler_manifesto(Path(RAW))
     gabarito = json.loads(gabarito_bronze_br.SAIDA.read_text(encoding="utf-8"))
     anos = ANOS or sorted(manifesto)
-    resultados = []
-    for ano in anos:
-        extrair_zip.extrair_ano(Path(RAW), ano, manifesto[ano], Path(CSV_DIR), UF)
-        carregar_ano(ano)
-        ok = conferir_ano(ano, gabarito)
-        resultados.append(ok)
-        if ok:
-            shutil.rmtree(f"{CSV_DIR}/{ano}")
+    resultados = [rodar_ano(ano, manifesto[ano], gabarito) for ano in anos]
     mostrar_cabecalhos(anos)
     if not all(resultados):
         raise SystemExit("a bronze diverge dos CSV ou dos zips em algum ano")

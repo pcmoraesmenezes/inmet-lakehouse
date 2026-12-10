@@ -120,7 +120,15 @@ def conferir_ano(ano: int) -> bool:
     return ok
 
 
-def main() -> None:
+def anos_orfaos() -> list[int]:
+    """Anos do fato com linha que nenhuma versão da dimensão cobre."""
+    dim = spark.table(DIM_ESTACAO).select("estacao_sk", "ano_inicio", "ano_fim").alias("d")
+    fato = spark.table(FATO).select("estacao_sk", "ano").distinct().alias("f")
+    cobre = (F.col("f.estacao_sk") == F.col("d.estacao_sk")) & F.col("f.ano").between(F.col("d.ano_inicio"), F.col("d.ano_fim"))
+    return sorted(r.ano for r in fato.join(dim, cobre, "left_anti").select("ano").distinct().collect())
+
+
+def gravar_dimensoes() -> None:
     dim_estacao = montar_dim_estacao()
     gravar_dimensao(dim_estacao, ESQUEMA_DIM_ESTACAO, DIM_ESTACAO)
     gravar_dimensao(montar_dim_data(), ESQUEMA_DIM_DATA, DIM_DATA)
@@ -129,6 +137,10 @@ def main() -> None:
     print(f"gold_dim_estacao: {len(dim_estacao)} linhas, {dim_estacao.cod.nunique()} estacoes, "
           f"{int((versionadas > 1).sum())} com mais de uma versao")
     print(f"gold_dim_data: {spark.table(DIM_DATA).count()} dias | gold_dim_hora: {spark.table(DIM_HORA).count()} horas")
+
+
+def main() -> None:
+    gravar_dimensoes()
     criar_tabela_fato()
     anos = ANOS or sorted(r.ano for r in spark.table(MEDICAO).select("ano").distinct().collect())
     resultados = []

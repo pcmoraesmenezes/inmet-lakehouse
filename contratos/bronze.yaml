@@ -30,3 +30,4 @@ tabelas:
       - {nome: c17, tipo: string, nulo: true}
       - {nome: c18, tipo: string, nulo: true}
       - {nome: c19, tipo: string, nulo: true}
+      - {nome: sha256, tipo: string, nulo: false}

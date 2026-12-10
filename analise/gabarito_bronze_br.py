@@ -34,14 +34,18 @@ def contar_ano(caminho_zip: Path) -> tuple[dict, list[str]]:
     return dict(por_uf), fora
 
 
+def resumir(por_uf: dict) -> dict:
+    return {"csv": sum(c for c, _ in por_uf.values()),
+            "linhas": sum(l for _, l in por_uf.values()),
+            "por_uf": {uf: {"csv": c, "linhas": l} for uf, (c, l) in sorted(por_uf.items())}}
+
+
 def main() -> None:
     gabarito, fora_do_padrao = {}, []
     for registro in (json.loads(l) for l in (RAIZ / "raw" / "manifest.jsonl").read_text(encoding="utf-8").splitlines()):
         por_uf, fora = contar_ano(RAIZ / registro["arquivo"])
         fora_do_padrao += fora
-        gabarito[registro["ano"]] = {"csv": sum(c for c, _ in por_uf.values()),
-                                     "linhas": sum(l for _, l in por_uf.values()),
-                                     "por_uf": {uf: {"csv": c, "linhas": l} for uf, (c, l) in sorted(por_uf.items())}}
+        gabarito[registro["ano"]] = resumir(por_uf)
         print(f"{registro['ano']}: {gabarito[registro['ano']]['csv']} CSV, {gabarito[registro['ano']]['linhas']} linhas, "
               f"MG {por_uf.get('MG', [0, 0])[0]} CSV e {por_uf.get('MG', [0, 0])[1]} linhas", flush=True)
     SAIDA.write_text(json.dumps(gabarito, indent=1, sort_keys=True) + "\n", encoding="utf-8")
