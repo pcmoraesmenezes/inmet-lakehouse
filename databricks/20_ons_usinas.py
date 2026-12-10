@@ -53,7 +53,7 @@ def main() -> None:
     cadastro = usinas.cadastro(spark.table(SIGA).toPandas(), geo.carregar_contornos())
     ligados = usinas.vinculos(geracao, relacao()).merge(cadastro, on="nucleo_ceg", how="left")
     for coluna in ("tem_coordenada", "dentro_da_uf"):
-        ligados[coluna] = ligados[coluna].fillna(False).astype(bool)
+        ligados[coluna] = ligados[coluna].eq(True)
     gravar(ligados)
 
     distintas = ligados.drop_duplicates("nucleo_ceg")

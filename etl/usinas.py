@@ -61,7 +61,7 @@ def situacao_por_mes(geracao: pd.DataFrame, ligados: pd.DataFrame) -> pd.DataFra
     mes = pd.to_datetime(pares.mes)
     vigente = ((pares.inicio.isna() | (pares.inicio <= mes + pd.offsets.MonthEnd(0)))
                & (pares.fim.isna() | (pares.fim >= mes)))
-    contagem = (pares[vigente].assign(local=lambda p: p.tem_coordenada.fillna(False).astype(bool))
+    contagem = (pares[vigente].assign(local=lambda p: p.tem_coordenada.eq(True))
                 .groupby("linha").local.agg(["size", "sum"]))
     meses = meses.join(contagem, on="linha")
     meses["situacao"] = "sem usina vigente"
@@ -74,7 +74,7 @@ def situacao_por_mes(geracao: pd.DataFrame, ligados: pd.DataFrame) -> pd.DataFra
 
 def espalhamento_km(ligados: pd.DataFrame) -> pd.Series:
     """Maior distância de uma usina ao centro do seu conjunto."""
-    com_local = ligados[(ligados.origem == "conjunto") & ligados.tem_coordenada.fillna(False).astype(bool)]
+    com_local = ligados[(ligados.origem == "conjunto") & ligados.tem_coordenada.eq(True)]
     centro = com_local.groupby("unidade")[["lat", "lon"]].transform("mean")
     distancias = [geo.distancia_km(la, lo, cla, clo) for la, lo, cla, clo in zip(com_local.lat, com_local.lon, centro.lat, centro.lon)]
     return pd.Series(distancias, index=com_local.unidade).groupby(level=0).max()
