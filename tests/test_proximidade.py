@@ -25,7 +25,7 @@ def test_estacao_so_vale_no_ano_em_que_tinha_dado():
     estacoes = pd.DataFrame({"cod": ["PERTO", "LONGE"], "ano": [2021, 2020], "lat": [-5.0, -8.0], "lon": [-36.0, -36.0]})
     medida = mais_proxima(pontos, estacoes)
     assert list(medida.estacao[:2]) == ["LONGE", "PERTO"]
-    assert medida.estacao[2] is None and np.isnan(medida.km[2])
+    assert pd.isna(medida.estacao[2]) and np.isnan(medida.km[2])
 
 
 def test_cobertura_pesa_pela_energia_e_conta_quem_nao_tem_estacao_como_fora():
