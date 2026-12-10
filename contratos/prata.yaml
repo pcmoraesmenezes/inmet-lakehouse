@@ -92,3 +92,20 @@ tabelas:
       - {nome: ceg, tipo: string, nulo: true}
       - {nome: geracao_mwmed, tipo: double, nulo: true, unidade: MWmed}
       - {nome: ano, tipo: int, nulo: false}
+  workspace.inmet.silver_ons_usina_local:
+    descricao: Usinas por trás de cada unidade de geração eólica e solar, com a vigência no conjunto e o local no SIGA.
+    grao: uma linha por unidade de geração, usina e período de vigência
+    colunas:
+      - {nome: unidade, tipo: string, nulo: false}
+      - {nome: origem, tipo: string, nulo: false}
+      - {nome: ceg, tipo: string, nulo: true}
+      - {nome: nucleo_ceg, tipo: bigint, nulo: true}
+      - {nome: inicio, tipo: date, nulo: true}
+      - {nome: fim, tipo: date, nulo: true}
+      - {nome: nome_siga, tipo: string, nulo: true}
+      - {nome: uf_siga, tipo: string, nulo: true}
+      - {nome: lat, tipo: double, nulo: true}
+      - {nome: lon, tipo: double, nulo: true}
+      - {nome: potencia_kw, tipo: double, nulo: true}
+      - {nome: tem_coordenada, tipo: boolean, nulo: false}
+      - {nome: dentro_da_uf, tipo: boolean, nulo: false}
