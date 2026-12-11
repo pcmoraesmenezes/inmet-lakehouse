@@ -1,0 +1,109 @@
+"""Prata do corte de geração: uma linha por usina ou conjunto e meia hora, com número no lugar do texto."""
+from pyspark.sql import SparkSession, functions as F
+
+BRONZE = "workspace.inmet.bronze_ons_corte"
+PRATA = "workspace.inmet.silver_ons_corte"
+# A origem escreve traço quando a linha não tem um CEG próprio.
+SEM_CEG = "-"
+# Cada linha vale meia hora, então a potência média em MW vale metade disso em MWh.
+HORAS_POR_LINHA = 0.5
+TOLERANCIA_MW = 0.01
+
+spark = SparkSession.builder.getOrCreate()
+spark.conf.set("spark.sql.session.timeZone", "UTC")
+
+
+def numero(coluna: str):
+    return F.expr(f"try_cast({coluna} AS double)")
+
+
+def preenchido(coluna: str):
+    return F.when(F.trim(coluna) != "", F.trim(coluna))
+
+
+def preparar(fonte: str, ano: int):
+    # A hora fica como o ONS publica, no horário de Brasília.
+    return spark.table(BRONZE).filter((F.col("fonte") == fonte) & (F.col("ano") == ano)).select(
+        "fonte",
+        F.col("din_instante").cast("timestamp").alias("data_hora_local"),
+        "id_subsistema", F.col("id_estado").alias("uf"), F.col("nom_usina").alias("usina"), "id_ons",
+        F.when(F.trim("ceg") != SEM_CEG, F.col("ceg")).alias("ceg"),
+        numero("val_geracao").alias("geracao_mwmed"),
+        numero("val_geracaolimitada").alias("limite_mwmed"),
+        numero("val_geracaoreferencia").alias("referencia_mwmed"),
+        numero("val_geracaonaorealizadaapurada").alias("nao_realizada_mwmed"),
+        preenchido("cod_razaorestricao").alias("razao"),
+        preenchido("cod_origemrestricao").alias("origem"),
+        F.expr("try_cast(num_minutos_restricao AS int)").alias("minutos_restricao"),
+        "ano")
+
+
+def carregar(fonte: str, ano: int) -> None:
+    escrita = preparar(fonte, ano).write.format("delta")
+    if spark.catalog.tableExists(PRATA):
+        escrita.mode("overwrite").option("replaceWhere", f"fonte = '{fonte}' AND ano = {ano}").saveAsTable(PRATA)
+    else:
+        escrita.partitionBy("fonte", "ano").saveAsTable(PRATA)
+
+
+def conferir(fonte: str, ano: int) -> bool:
+    recorte = (F.col("fonte") == fonte) & (F.col("ano") == ano)
+
+    def informados(coluna: str):
+        return F.count(preenchido(coluna))
+
+    bronze = spark.table(BRONZE).filter(recorte).agg(
+        F.count(F.lit(1)), informados("val_geracao"), informados("val_geracaolimitada"),
+        informados("val_geracaoreferencia"), informados("val_geracaonaorealizadaapurada")).first()
+    tabela = spark.table(PRATA).filter(recorte)
+    prata = tabela.agg(
+        F.count(F.lit(1)), F.count("geracao_mwmed"), F.count("limite_mwmed"),
+        F.count("referencia_mwmed"), F.count("nao_realizada_mwmed")).first()
+    fora_da_meia_hora = tabela.filter(
+        F.col("data_hora_local").isNull() | ~F.minute("data_hora_local").isin(0, 30)).count()
+    repetidas = tabela.groupBy("id_ons", "usina", "ceg", "data_hora_local").count().filter("count > 1").count()
+    ok = tuple(bronze) == tuple(prata) and fora_da_meia_hora == 0 and repetidas == 0
+    print(f"{fonte} {ano}: {prata[0]} linhas, {prata[2]} com limite, {fora_da_meia_hora} fora da meia hora, "
+          f"{repetidas} repetidas, {'OK' if ok else 'DIVERGE'}")
+    return ok
+
+
+def regras_do_campo() -> None:
+    """Mede se razão e energia frustrada se comportam como o dicionário do ONS descreve."""
+    limitada = F.col("limite_mwmed").isNotNull()
+    pela_conta = F.greatest(F.col("referencia_mwmed") - F.col("geracao_mwmed"), F.lit(0.0))
+
+    def quantas(condicao):
+        return F.sum(F.when(condicao, 1).otherwise(0))
+
+    print("\nlinhas que fogem do dicionário:")
+    (spark.table(PRATA).groupBy("fonte", "ano").agg(
+        quantas(limitada & F.col("razao").isNull()).alias("limite_sem_razao"),
+        quantas(~limitada & F.col("razao").isNotNull()).alias("razao_sem_limite"),
+        quantas(limitada & (F.abs(F.col("nao_realizada_mwmed") - pela_conta) > TOLERANCIA_MW)).alias("frustrada_diferente"),
+        quantas(limitada & (F.col("referencia_mwmed") < F.col("geracao_mwmed"))).alias("gerou_acima_da_referencia"))
+     .orderBy("fonte", "ano").show())
+
+
+def energia_frustrada() -> None:
+    print("energia frustrada em TWh, por razão:")
+    (spark.table(PRATA).filter(F.col("limite_mwmed").isNotNull())
+     .groupBy("fonte", "ano").pivot("razao")
+     .agg(F.round(F.sum("nao_realizada_mwmed") * HORAS_POR_LINHA / 1e6, 2))
+     .orderBy("fonte", "ano").show())
+
+
+def main() -> None:
+    partes = sorted((r.fonte, r.ano) for r in spark.table(BRONZE).select("fonte", "ano").distinct().collect())
+    resultados = []
+    for fonte, ano in partes:
+        carregar(fonte, ano)
+        resultados.append(conferir(fonte, ano))
+    regras_do_campo()
+    energia_frustrada()
+    if not all(resultados):
+        raise SystemExit("a prata do corte não fecha com a bronze")
+
+
+if __name__ == "__main__":
+    main()

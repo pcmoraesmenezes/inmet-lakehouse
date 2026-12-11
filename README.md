@@ -70,6 +70,8 @@ Before loading, `etl/entrada.py` refuses a delivery with unexpected columns, unr
 
 `ingest/baixar_ons.py` downloads the hourly generation per plant published by ONS (2016 to 2024, Parquet) into the same volume, with its own manifest.
 
+`ingest/baixar_coff.py` downloads the ONS curtailment data (wind from October 2021, solar from April 2024, both to December 2024), and `databricks/22_ons_corte_bronze.py` and `23_ons_corte_prata.py` load it at its half-hour grain, with the limit, the reference generation, the energy not generated and the reason.
+
 `ingest/baixar_siga.py` downloads the ANEEL registry of generation plants (SIGA, ODbL licence), used to locate the plants behind the ONS generation. `databricks/20_ons_usinas.py` links them: a location is known for 95% of the wind energy and 52% of the solar energy from 2016 to 2024, and the rest of the solar is state-level aggregates of small and rooftop plants, which have no location.\n\nEach plant or plant group is matched, year by year, to the nearest INMET station with data within 100 km. How well a station stands for another point was measured between pairs of stations in 2024, with the daily and seasonal cycle removed (`analise/semelhanca.py`): daily radiation correlates 0.90 under 25 km and 0.78 at 75 to 100 km, while hourly wind correlates only 0.39 even under 25 km, so station wind is a weak stand-in for the wind at a wind farm at any distance.
 
 `databricks/13_incremental.py` runs bronze, silver and gold only for the years whose zip differs from the last successful run in `workspace.inmet.log_rodada`. Years passed as arguments are reloaded anyway. On Free Edition the full load of the ten years took 1,661 s and reloading one year took 246 s (one run each).
