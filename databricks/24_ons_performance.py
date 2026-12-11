@@ -12,8 +12,8 @@ FUSO = "America/Sao_Paulo"
 HORAS_ATE_O_CARIMBO_DO_INMET = 1
 TIPO_DA_FONTE = {"eolica": "EOLIELÉTRICA", "solar": "FOTOVOLTAICA"}
 CHAVE = ["tipo", "unidade", "data_hora_local"]
-# Até 2024 o corte identifica dois conjuntos por um código diferente do da geração.
-CODIGO_NA_GERACAO = {"BACLAX": "CJU_BACLA", "BACLA2X": "CJU_BACLA2"}
+# O ONS trocou o código destes conjuntos, e a geração e o corte não trocaram nos mesmos meses.
+CODIGO_ATUAL = {"BACLAX": "CJU_BACLA", "BACLA2X": "CJU_BACLA2", "BA4ECLA": "CJU_BA4ECLA"}
 
 spark = SparkSession.builder.getOrCreate()
 spark.conf.set("spark.sql.session.timeZone", "UTC")
@@ -37,7 +37,7 @@ def corte_por_hora():
     frustrada = F.coalesce("nao_realizada_mwmed", F.lit(0.0))
     return (spark.table(CORTE)
             .withColumn("unidade", unidade())
-            .replace(CODIGO_NA_GERACAO, subset=["unidade"])
+            .replace(CODIGO_ATUAL, subset=["unidade"])
             .groupBy(mapa[F.col("fonte")].alias("tipo"), "unidade",
                      F.date_trunc("hour", "data_hora_local").alias("data_hora_local"))
             .agg(F.count("limite_mwmed").alias("meias_horas_com_limite"),
@@ -58,7 +58,9 @@ def clima(horas: int):
 def com_estacao():
     return (geracao_por_hora()
             .withColumn("data_hora_utc", F.to_utc_timestamp("data_hora_local", FUSO))
-            .join(spark.table(JUNCAO).select("tipo", "unidade", "ano", "estacao", "km"), ["tipo", "unidade", "ano"], "left"))
+            .join(spark.table(JUNCAO).select("tipo", "unidade", "ano", "estacao", "km"), ["tipo", "unidade", "ano"], "left")
+            # A estação foi escolhida pelo código da origem, então a troca vem depois dessa junção.
+            .replace(CODIGO_ATUAL, subset=["unidade"]))
 
 
 def montar():
