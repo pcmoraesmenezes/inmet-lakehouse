@@ -39,11 +39,11 @@ def preparar(fonte: str, ano: int):
 
 
 def carregar(fonte: str, ano: int) -> None:
-    escrita = preparar(fonte, ano).write.format("delta")
-    if spark.catalog.tableExists(PRATA):
-        escrita.mode("overwrite").option("replaceWhere", f"fonte = '{fonte}' AND ano = {ano}").saveAsTable(PRATA)
-    else:
-        escrita.partitionBy("fonte", "ano").saveAsTable(PRATA)
+    quadro = preparar(fonte, ano)
+    colunas = ", ".join(f"{nome} {tipo}" for nome, tipo in quadro.dtypes)
+    spark.sql(f"CREATE TABLE IF NOT EXISTS {PRATA} ({colunas}) USING DELTA PARTITIONED BY (fonte, ano)")
+    (quadro.write.format("delta").mode("overwrite")
+     .option("replaceWhere", f"fonte = '{fonte}' AND ano = {ano}").saveAsTable(PRATA))
 
 
 def conferir(fonte: str, ano: int) -> bool:
