@@ -28,7 +28,8 @@ def geracao_por_hora():
     com_local = F.col("ceg").isNotNull() | F.upper("usina").startswith("CONJ")
     return (spark.table(GERACAO).filter(F.col("tipo").isin(*TIPO_DA_FONTE.values()) & com_local)
             .groupBy("tipo", unidade().alias("unidade"), "data_hora_local", "ano")
-            .agg(F.sum("geracao_mwmed").alias("geracao_mwmed")))
+            .agg(F.sum("geracao_mwmed").alias("geracao_mwmed"), F.max("uf").alias("uf"),
+                 F.max("usina").alias("nome")))
 
 
 def corte_por_hora():
