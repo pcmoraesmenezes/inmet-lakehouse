@@ -5,8 +5,8 @@ Copiar as linhas 'mapa' para comparar com as de analysis.maps, que lê o Postgre
 import sys
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[1] if "__file__" in globals() else Path.cwd().parent
-sys.path.insert(0, str(RAIZ))
+ROOT = Path(__file__).resolve().parents[1] if "__file__" in globals() else Path.cwd().parent
+sys.path.insert(0, str(ROOT))
 
 from pyspark.sql import SparkSession
 

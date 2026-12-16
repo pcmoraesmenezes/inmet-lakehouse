@@ -10,7 +10,7 @@ from pathlib import Path
 
 from analysis.stations_outside_state import fora_da_uf
 from drills.parity import origem_da_ouro
-from core.monthly_report import impressao, montar_csv, sql_do_mes
+from core.monthly_report import impressao, build_csv, month_sql
 from warehouse.connection import abrir
 
 SAIDA = Path(__file__).resolve().parent.parent / "analysis" / "reports"
@@ -35,8 +35,8 @@ def main() -> int:
     with abrir(autocommit=True) as con, con.cursor() as cur:
         for mes in range(1, 13):
             periodo = f"{args.ano}-{mes:02d}"
-            cur.execute(sql_do_mes("postgres", origem, args.ano, mes))
-            texto = montar_csv(cur.fetchall())
+            cur.execute(month_sql("postgres", origem, args.ano, mes))
+            texto = build_csv(cur.fetchall())
             (SAIDA / f"{periodo}.csv").write_text(texto, encoding="utf-8")
             situacao = ""
             if args.lake:

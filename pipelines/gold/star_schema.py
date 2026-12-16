@@ -3,16 +3,16 @@ import sys
 from datetime import date
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[2] if "__file__" in globals() else Path.cwd().parents[1]
-sys.path.insert(0, str(RAIZ))
+ROOT = Path(__file__).resolve().parents[2] if "__file__" in globals() else Path.cwd().parents[1]
+sys.path.insert(0, str(ROOT))
 
 import pandas as pd
 from pyspark.sql import SparkSession, functions as F
 from pyspark.sql.types import (BooleanType, DateType, DoubleType, IntegerType, LongType, StringType,
                                StructField, StructType)
 
-from core.dimension import nativo, versionar
-from core.transform import COLUNAS_MEDIDA, DESLOCAMENTO_LOCAL_H, periodo_do_dia
+from core.dimension import nativo, build_versions
+from core.transform import MEASURE_COLUMNS, LOCAL_OFFSET_H, day_period
 
 ESTACAO_ANO = "workspace.silver.station_year"
 MEDICAO = "workspace.silver.measurement"
@@ -22,7 +22,7 @@ DIM_HORA = "workspace.gold.dim_hour"
 FATO = "workspace.gold.fact_measurement_hourly"
 # None recarrega o fato de todos os anos da prata. A dimensão é sempre refeita inteira: a chave estável
 # (cod e first_year) mantém valendo o fato dos anos que não foram recarregados.
-ANOS = None
+YEARS = None
 DIAS_DA_SEMANA = ["segunda-feira", "terca-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sabado", "domingo"]
 
 ESQUEMA_DIM_ESTACAO = StructType([
@@ -53,7 +53,7 @@ def gravar_dimensao(quadro: pd.DataFrame, esquema: StructType, tabela: str) -> N
 
 def montar_dim_estacao() -> pd.DataFrame:
     estacoes = spark.table(ESTACAO_ANO).filter("in_state").toPandas()
-    dimensao = versionar(estacoes)
+    dimensao = build_versions(estacoes)
     for cod, anos in estacoes.groupby("cod").ano:
         janelas = dimensao[dimensao.cod == cod]
         cobertos = {a for j in janelas.itertuples() for a in range(j.first_year, j.last_year + 1)}
@@ -75,12 +75,12 @@ def montar_dim_data() -> pd.DataFrame:
 
 def montar_dim_hora() -> pd.DataFrame:
     horas = range(24)
-    return pd.DataFrame({"hour_utc": horas, "hour_local": [(h + DESLOCAMENTO_LOCAL_H) % 24 for h in horas],
-                         "periodo": [periodo_do_dia(h) for h in horas]})
+    return pd.DataFrame({"hour_utc": horas, "hour_local": [(h + LOCAL_OFFSET_H) % 24 for h in horas],
+                         "periodo": [day_period(h) for h in horas]})
 
 
 def criar_tabela_fato() -> None:
-    medidas = ", ".join(f"{c} DOUBLE" for c in COLUNAS_MEDIDA)
+    medidas = ", ".join(f"{c} DOUBLE" for c in MEASURE_COLUMNS)
     spark.sql(f"CREATE TABLE IF NOT EXISTS {FATO} (station_sk BIGINT, date_sk INT, hour_utc INT, "
               f"observed_at_utc TIMESTAMP, {medidas}, ano INT) USING DELTA")
 
@@ -99,7 +99,7 @@ def carregar_fato(ano: int) -> None:
         F.date_format("s.observed_at_utc", "yyyyMMdd").cast("int").alias("date_sk"),
         F.hour("s.observed_at_utc").alias("hour_utc"),
         F.col("s.observed_at_utc").alias("observed_at_utc"),
-        *[F.col(f"s.{c}") for c in COLUNAS_MEDIDA],
+        *[F.col(f"s.{c}") for c in MEASURE_COLUMNS],
         F.col("s.ano").alias("ano"),
     )
     (fato.write.format("delta").mode("overwrite").option("replaceWhere", f"ano = {ano}").saveAsTable(FATO))
@@ -112,7 +112,7 @@ def conferir_ano(ano: int) -> bool:
     duplicadas = fato.groupBy("station_sk", "observed_at_utc").count().filter("count > 1").count()
     sem_data = fato.join(spark.table(DIM_DATA), "date_sk", "left_anti").count()
     sem_hora = fato.join(spark.table(DIM_HORA), "hour_utc", "left_anti").count()
-    contar = [F.count(c).alias(c) for c in COLUNAS_MEDIDA]
+    contar = [F.count(c).alias(c) for c in MEASURE_COLUMNS]
     medidas_iguais = silver.agg(*contar).first() == fato.agg(*contar).first()
     ok = na_prata == no_fato and duplicadas == 0 and sem_data == 0 and sem_hora == 0 and medidas_iguais
     print(f"{ano}: prata das estacoes validas {na_prata}, fato {no_fato}, duplicadas {duplicadas}, sem data {sem_data}, "
@@ -142,7 +142,7 @@ def gravar_dimensoes() -> None:
 def main() -> None:
     gravar_dimensoes()
     criar_tabela_fato()
-    anos = ANOS or sorted(r.ano for r in spark.table(MEDICAO).select("ano").distinct().collect())
+    anos = YEARS or sorted(r.ano for r in spark.table(MEDICAO).select("ano").distinct().collect())
     resultados = []
     for ano in anos:
         carregar_fato(ano)

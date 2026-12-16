@@ -10,16 +10,16 @@ from pathlib import Path
 from statistics import median
 from types import SimpleNamespace
 
-PASTA = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
-sys.path.insert(0, str(PASTA.parents[1]))
+FOLDER = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
+sys.path.insert(0, str(FOLDER.parents[1]))
 
 from pyspark.sql import SparkSession, functions as F
 
 from analysis import expected_bronze_br
 from core import intake
-from core.incremental import anos_pendentes
-from core.quality import REGRAS
-from core.transform import COLUNAS_MEDIDA
+from core.incremental import pending_years
+from core.quality import RULES
+from core.transform import MEASURE_COLUMNS
 from ingest import extract_zip
 
 # Anos a refazer mesmo sem mudança, além dos passados como argumento.
@@ -35,7 +35,7 @@ spark = SparkSession.builder.getOrCreate()
 
 def etapa(arquivo: str):
     # Um módulo novo a cada chamada: o teste de falhas troca as tabelas dele sem afetar o job.
-    spec = importlib.util.spec_from_file_location(f"etapa_{Path(arquivo).parent.name}", PASTA.parent / arquivo)
+    spec = importlib.util.spec_from_file_location(f"etapa_{Path(arquivo).parent.name}", FOLDER.parent / arquivo)
     modulo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modulo)
     return modulo
@@ -70,7 +70,7 @@ def publicadas(prata, ano: int) -> dict:
 
 def medias_por_ano(df) -> list[dict]:
     # Valor fora de faixa vai para a quarentena e não pode deslocar a média.
-    medias = [F.avg(F.when(F.expr(REGRAS[f"faixa_{c}"]), F.col(c))).alias(c) for c in COLUNAS_MEDIDA]
+    medias = [F.avg(F.when(F.expr(RULES[f"faixa_{c}"]), F.col(c))).alias(c) for c in MEASURE_COLUMNS]
     return [r.asDict() for r in df.groupBy("ano").agg(*medias).collect()]
 
 
@@ -78,14 +78,14 @@ def referencia_publicada(prata) -> dict:
     if not spark.catalog.tableExists(prata.MEDICAO):
         return {}
     anos = medias_por_ano(spark.table(prata.MEDICAO))
-    return {c: median(valores) for c in COLUNAS_MEDIDA if (valores := [a[c] for a in anos if a[c] is not None])}
+    return {c: median(valores) for c in MEASURE_COLUMNS if (valores := [a[c] for a in anos if a[c] is not None])}
 
 
 def recusar(problemas: list[str]) -> None:
     if problemas:
         for problema in problemas:
             print(f"recusado: {problema}")
-        raise intake.EntradaRecusada(f"{len(problemas)} problema(s) na entrega; primeiro: {problemas[0]}")
+        raise intake.IntakeRejected(f"{len(problemas)} problema(s) na entrega; primeiro: {problemas[0]}")
 
 
 def carregar(anos: list[int], manifesto: dict, duracao: dict[int, float], modulos: tuple, aceitar: tuple = ()) -> None:
@@ -110,11 +110,11 @@ def carregar(anos: list[int], manifesto: dict, duracao: dict[int, float], modulo
     problemas = []
 
     def na_entrada(ano: int) -> None:
-        dos_arquivos, estacoes = intake.inspecionar(intake.ler_zip(Path(bronze.RAW) / manifesto[ano]["arquivo"]))
+        dos_arquivos, estacoes = intake.inspect_delivery(intake.read_zip(Path(bronze.RAW) / manifesto[ano]["arquivo"]))
         problemas.extend(f"{ano}: {p}" for p in dos_arquivos)
         # Arquivo recusado fica de fora das estações lidas e pareceria estação sumida.
         if ano not in aceitar and not dos_arquivos:
-            problemas.extend(f"{ano}: {p}" for p in intake.problemas_da_republicacao(estacoes, publicadas(prata, ano)))
+            problemas.extend(f"{ano}: {p}" for p in intake.republication_problems(estacoes, publicadas(prata, ano)))
 
     for ano in anos:
         cronometrar(ano, lambda: na_entrada(ano))
@@ -129,14 +129,14 @@ def carregar(anos: list[int], manifesto: dict, duracao: dict[int, float], modulo
     for ano in anos:
         if ano not in aceitar and referencia:
             medias = medias_por_ano(prata.preparar(ano))[0]
-            problemas.extend(f"{ano}: {p}" for p in intake.problemas_de_unidade(medias, referencia))
+            problemas.extend(f"{ano}: {p}" for p in intake.unit_problems(medias, referencia))
     recusar(problemas)
 
     prata.gravar_estacoes()
     conferido(prata.conferir_estacoes(), "estacoes da prata")
     prata.criar_tabela_medicao()
     for ano in anos:
-        cronometrar(ano, lambda: conferido(prata.conferir_ano(ano, prata.carregar_ano(ano)), f"prata de {ano}"))
+        cronometrar(ano, lambda: conferido(prata.conferir_ano(ano, prata.load_year(ano)), f"prata de {ano}"))
 
     ouro.gravar_dimensoes()
     ouro.criar_tabela_fato()
@@ -159,8 +159,8 @@ def registrar(rodada: str, anos: list[int], manifesto: dict, duracao: dict[int, 
 
 def main(forcar: tuple[int, ...] = ()) -> None:
     inicio = time.monotonic()
-    manifesto = extract_zip.ler_manifesto(Path("/Volumes/workspace/inmet/raw"))
-    anos = anos_pendentes(manifesto, aprovados(), forcar)
+    manifesto = extract_zip.read_manifest(Path("/Volumes/workspace/inmet/raw"))
+    anos = pending_years(manifesto, aprovados(), forcar)
     if not anos:
         print(f"nenhum ano mudou: nada a reprocessar ({time.monotonic() - inicio:.1f} s)")
         return

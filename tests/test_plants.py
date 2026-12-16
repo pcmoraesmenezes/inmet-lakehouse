@@ -2,7 +2,7 @@ import pandas as pd
 import pytest
 
 from core import geo
-from core.plants import cadastro, espalhamento_km, nucleo, situacao_por_mes, vinculos
+from core.plants import cadastro, spread_km, nucleo, status_by_month, vinculos
 
 
 def siga(*linhas):
@@ -26,7 +26,7 @@ def test_nucleo_ignora_o_formato_da_versao():
 
 
 def test_coordenada_zerada_nao_vale_e_a_valida_cai_no_estado():
-    usinas = cadastro(CADASTRO, geo.carregar_contornos()).set_index("ceg_core")
+    usinas = cadastro(CADASTRO, geo.load_outlines()).set_index("ceg_core")
     assert (usinas.has_coordinates[8], usinas.inside_state[8]) == (True, True)
     assert usinas.has_coordinates[9] == False  # noqa: E712
     assert pd.isna(usinas.lat[9])
@@ -37,14 +37,14 @@ def meses(*linhas):
 
 
 def ligar(geracao, rel):
-    return vinculos(geracao, rel).merge(cadastro(CADASTRO, geo.carregar_contornos()), on="ceg_core", how="left")
+    return vinculos(geracao, rel).merge(cadastro(CADASTRO, geo.load_outlines()), on="ceg_core", how="left")
 
 
 def test_conjunto_so_conta_quem_estava_vigente_no_mes():
     geracao = meses(("CJ1", None, True, "2020-01-01", 1.0), ("CJ1", None, True, "2022-01-01", 1.0))
     rel = relacao(("CJ1", "PCH.PH.MG.000008-6.01", "2019-01-01", None),
                   ("CJ1", "PCH.PH.MG.000009-4.01", "2021-01-01", None))
-    assert list(situacao_por_mes(geracao, ligar(geracao, rel)).situacao) == ["ligada", "ligada em parte"]
+    assert list(status_by_month(geracao, ligar(geracao, rel)).situacao) == ["ligada", "ligada em parte"]
 
 
 @pytest.mark.parametrize("linha, esperado", [
@@ -56,11 +56,11 @@ def test_conjunto_so_conta_quem_estava_vigente_no_mes():
 def test_situacao_de_quem_nao_liga(linha, esperado):
     geracao = meses(linha, ("CJ1", None, True, "2020-01-01", 1.0))
     rel = relacao(("CJ1", "PCH.PH.MG.000008-6.01", "2019-01-01", None))
-    assert situacao_por_mes(geracao, ligar(geracao, rel)).situacao[0] == esperado
+    assert status_by_month(geracao, ligar(geracao, rel)).situacao[0] == esperado
 
 
 def test_espalhamento_e_a_maior_distancia_ao_centro():
     geracao = meses(("CJ1", None, True, "2020-01-01", 1.0))
     rel = relacao(("CJ1", "PCH.PH.MG.000008-6.01", "2019-01-01", None),
                   ("CJ1", "PCH.PH.MG.000010-8.01", "2019-01-01", None))
-    assert espalhamento_km(ligar(geracao, rel))["CJ1"] == pytest.approx(1.3, abs=0.2)
+    assert spread_km(ligar(geracao, rel))["CJ1"] == pytest.approx(1.3, abs=0.2)

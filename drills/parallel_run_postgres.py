@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from analysis.stations_outside_state import fora_da_uf
-from core.fingerprint import SOMAS, resumo
+from core.fingerprint import SUMS, resumo
 from drills.parity import origem_da_ouro
 from warehouse.connection import abrir
 
@@ -23,7 +23,7 @@ def main() -> int:
     registros = []
     with abrir(autocommit=True) as con, con.cursor() as cur:
         for ano in args.anos:
-            cur.execute(f"SELECT m.cod, {ano}, count(*), {SOMAS['postgres']} FROM {origem} "
+            cur.execute(f"SELECT m.cod, {ano}, count(*), {SUMS['postgres']} FROM {origem} "
                         f"WHERE m.observed_at_utc >= '{ano}-01-01' AND m.observed_at_utc < '{ano + 1}-01-01' GROUP BY m.cod")
             registros += cur.fetchall()
     postgres = resumo(registros)

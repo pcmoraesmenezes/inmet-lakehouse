@@ -9,7 +9,7 @@ from collections import defaultdict
 from pathlib import Path
 import zipfile
 
-RAIZ = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent
 SAIDA = Path(__file__).resolve().parent / "expected_bronze_br.json"
 NOME = re.compile(r"^INMET_[A-Z]+_(?P<uf>[A-Z]{2})_[A-Z]\d+_", re.I)
 QUEBRA_DE_LINHA = re.compile(rb"\r\n|\n|\r")
@@ -42,8 +42,8 @@ def resumir(por_uf: dict) -> dict:
 
 def main() -> None:
     gabarito, fora_do_padrao = {}, []
-    for registro in (json.loads(l) for l in (RAIZ / "raw" / "manifest.jsonl").read_text(encoding="utf-8").splitlines()):
-        por_uf, fora = contar_ano(RAIZ / registro["arquivo"])
+    for registro in (json.loads(l) for l in (ROOT / "raw" / "manifest.jsonl").read_text(encoding="utf-8").splitlines()):
+        por_uf, fora = contar_ano(ROOT / registro["arquivo"])
         fora_do_padrao += fora
         gabarito[registro["ano"]] = resumir(por_uf)
         print(f"{registro['ano']}: {gabarito[registro['ano']]['csv']} CSV, {gabarito[registro['ano']]['linhas']} linhas, "

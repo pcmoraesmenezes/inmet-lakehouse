@@ -3,14 +3,14 @@ from pathlib import Path
 
 import yaml
 
-PASTA = Path(__file__).resolve().parent.parent / "contracts"
-CAMADAS = ("bronze", "silver", "gold")
-TIPOS = {"string", "int", "bigint", "double", "date", "timestamp", "boolean"}
+FOLDER = Path(__file__).resolve().parent.parent / "contracts"
+LAYERS = ("bronze", "silver", "gold")
+TYPES = {"string", "int", "bigint", "double", "date", "timestamp", "boolean"}
 
 
 def carregar(camada: str) -> dict[str, dict]:
     """Tabelas da camada, pelo nome completo no catálogo."""
-    return yaml.safe_load((PASTA / f"{camada}.yaml").read_text(encoding="utf-8"))["tabelas"]
+    return yaml.safe_load((FOLDER / f"{camada}.yaml").read_text(encoding="utf-8"))["tabelas"]
 
 
 def problemas(tabela: str, contrato: dict) -> list[str]:
@@ -19,7 +19,7 @@ def problemas(tabela: str, contrato: dict) -> list[str]:
     colunas = {c["nome"]: c for c in contrato["colunas"] if "nome" in c}
     if len(colunas) != len(contrato["colunas"]):
         erros.append(f"{tabela}: coluna repetida")
-    erros += [f"{tabela}.{nome}: tipo {c.get('tipo')} desconhecido" for nome, c in colunas.items() if c.get("tipo") not in TIPOS]
+    erros += [f"{tabela}.{nome}: tipo {c.get('tipo')} desconhecido" for nome, c in colunas.items() if c.get("tipo") not in TYPES]
     for nome in contrato.get("chave", []) + ([contrato["particao"]] if "particao" in contrato else []):
         if nome not in colunas:
             erros.append(f"{tabela}: {nome} está na chave ou na partição e não nas colunas")

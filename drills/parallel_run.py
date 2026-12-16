@@ -5,20 +5,20 @@ Rodar no Databricks com ANOS ajustado. Copiar as linhas 'rodada' para um arquivo
 import sys
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[1] if "__file__" in globals() else Path.cwd().parent
-sys.path.insert(0, str(RAIZ))
+ROOT = Path(__file__).resolve().parents[1] if "__file__" in globals() else Path.cwd().parent
+sys.path.insert(0, str(ROOT))
 
 from pyspark.sql import SparkSession
 
-from core.fingerprint import SOMAS, resumo
+from core.fingerprint import SUMS, resumo
 
-ANOS = [2023, 2024, 2025]
+YEARS = [2023, 2024, 2025]
 FATO = "workspace.gold.fact_measurement_hourly"
 DIM_ESTACAO = "workspace.gold.dim_station"
 
 spark = SparkSession.builder.getOrCreate()
 registros = spark.sql(
-    f"SELECT d.cod, f.ano, count(*), {SOMAS['lakehouse']} FROM {FATO} f JOIN {DIM_ESTACAO} d USING (station_sk) "
-    f"WHERE f.ano IN ({', '.join(map(str, ANOS))}) GROUP BY d.cod, f.ano").collect()
+    f"SELECT d.cod, f.ano, count(*), {SUMS['lakehouse']} FROM {FATO} f JOIN {DIM_ESTACAO} d USING (station_sk) "
+    f"WHERE f.ano IN ({', '.join(map(str, YEARS))}) GROUP BY d.cod, f.ano").collect()
 for ano, texto in resumo([tuple(r) for r in registros]).items():
     print(f"rodada {ano} {texto}")

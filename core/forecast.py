@@ -2,7 +2,7 @@
 import pandas as pd
 
 
-def erro_medio(quadro: pd.DataFrame, previsoes: list[str]) -> pd.DataFrame:
+def mean_error(quadro: pd.DataFrame, previsoes: list[str]) -> pd.DataFrame:
     """Erro absoluto médio em MW e quanto o erro somado representa da geração somada."""
     comuns = quadro.dropna(subset=["alvo", *previsoes])
     erros = {nome: (comuns[nome] - comuns.alvo).abs() for nome in previsoes}

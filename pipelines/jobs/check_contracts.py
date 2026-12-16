@@ -7,20 +7,20 @@ import sys
 from functools import reduce
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[2] if "__file__" in globals() else Path.cwd().parents[1]
-sys.path.insert(0, str(RAIZ))
+ROOT = Path(__file__).resolve().parents[2] if "__file__" in globals() else Path.cwd().parents[1]
+sys.path.insert(0, str(ROOT))
 
 from pyspark.sql import SparkSession, functions as F
 
-from core.contracts import CAMADAS, carregar
-from core.transform import COLUNAS_MEDIDA
+from core.contracts import LAYERS, carregar
+from core.transform import MEASURE_COLUMNS
 
-MANIFESTO = "/Volumes/workspace/inmet/raw/manifest.jsonl"
+MANIFEST = "/Volumes/workspace/inmet/raw/manifest.jsonl"
 ESTACAO_ANO = "workspace.silver.station_year"
 DIM_ESTACAO = "workspace.gold.dim_station"
 
 spark = SparkSession.builder.getOrCreate()
-anos_manifesto = {json.loads(linha)["ano"] for linha in Path(MANIFESTO).read_text().splitlines() if linha.strip()}
+anos_manifesto = {json.loads(linha)["ano"] for linha in Path(MANIFEST).read_text().splitlines() if linha.strip()}
 
 
 def conferir(tabela: str, contrato: dict) -> list[str]:
@@ -45,7 +45,7 @@ def conferir(tabela: str, contrato: dict) -> list[str]:
 
     regras = contrato.get("regras", {})
     if regras.get("alguma_medida"):
-        vazias = df.filter(~reduce(lambda a, b: a | b, [F.col(c).isNotNull() for c in COLUNAS_MEDIDA])).count()
+        vazias = df.filter(~reduce(lambda a, b: a | b, [F.col(c).isNotNull() for c in MEASURE_COLUMNS])).count()
         if vazias:
             falhas.append(f"{vazias} linhas sem nenhuma medida")
     if "radiacao_max_kjm2" in regras:
@@ -67,7 +67,7 @@ def conferir(tabela: str, contrato: dict) -> list[str]:
 
 
 total = 0
-for camada in CAMADAS:
+for camada in LAYERS:
     for tabela, contrato in carregar(camada).items():
         falhas = conferir(tabela, contrato)
         total += len(falhas)

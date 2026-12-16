@@ -8,8 +8,8 @@ import pandas as pd
 from matplotlib.patches import Polygon
 
 from core import geo
-from core.source_files import COD_NOME_DO_ARQUIVO  # noqa: F401
-from core.transform import HORA_DIA_UTC, HORA_NOITE_UTC  # noqa: F401
+from core.source_files import CODE_AND_NAME_IN_FILE  # noqa: F401
+from core.transform import DAY_HOURS_UTC, NIGHT_HOURS_UTC  # noqa: F401
 
 NOMES = {
     "c02": "Chuva (mm)",
@@ -61,7 +61,7 @@ def deslocamentos(est: pd.DataFrame) -> pd.DataFrame:
     for cod, g in est.dropna(subset=["lat", "lon"]).sort_values("ano").groupby("cod"):
         a, b = g.iloc[0], g.iloc[-1]
         linhas.append(dict(cod=cod, nome=b.nome, ano0=int(a.ano), ano1=int(b.ano), lat0=a.lat, lon0=a.lon,
-                           lat1=b.lat, lon1=b.lon, km=geo.distancia_km(a.lat, a.lon, b.lat, b.lon)))
+                           lat1=b.lat, lon1=b.lon, km=geo.distance_km(a.lat, a.lon, b.lat, b.lon)))
     return pd.DataFrame(linhas)
 
 
@@ -83,7 +83,7 @@ def _mapa_de_mg(ax, aneis) -> None:
 
 
 def figura_posicoes(est: pd.DataFrame, caminho: str) -> str:
-    aneis = geo.carregar_contorno()
+    aneis = geo.load_outline()
     pos = ultima_posicao(est).dropna(subset=["lat", "lon"])
     pos = pos.assign(em_mg=[geo.dentro(lo, la, aneis) for la, lo in zip(pos.lat, pos.lon)])
     dentro, fora = pos[pos.em_mg], pos[~pos.em_mg]
@@ -103,7 +103,7 @@ def figura_posicoes(est: pd.DataFrame, caminho: str) -> str:
 
 
 def figura_deslocamentos(est: pd.DataFrame, caminho: str) -> str:
-    aneis = geo.carregar_contorno()
+    aneis = geo.load_outline()
     desl = deslocamentos(est)
     moveram = desl[desl.km > LIMITE_DESLOCAMENTO_KM].sort_values("km", ascending=False)
     em_mg = pd.Series([geo.dentro(lo, la, aneis) for la, lo in zip(desl.lat1, desl.lon1)], index=desl.index)

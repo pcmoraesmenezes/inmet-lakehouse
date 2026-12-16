@@ -2,8 +2,8 @@
 import sys
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[1] if "__file__" in globals() else Path.cwd().parent
-sys.path.insert(0, str(RAIZ))
+ROOT = Path(__file__).resolve().parents[1] if "__file__" in globals() else Path.cwd().parent
+sys.path.insert(0, str(ROOT))
 
 import pandas as pd
 from pyspark.sql import SparkSession, functions as F
@@ -12,7 +12,7 @@ from analysis import figures
 
 TABELA = "workspace.bronze.inmet_lines"
 SAIDA = Path("/Volumes/workspace/inmet/raw/analise")
-LINHA_DE_DADO = F.col("c00").rlike(r"^\d{4}[-/]\d{2}[-/]\d{2}$")
+DATA_LINE = F.col("c00").rlike(r"^\d{4}[-/]\d{2}[-/]\d{2}$")
 HORA_UTC = F.regexp_extract("c01", r"(\d{2})", 1).cast("int")
 
 spark = SparkSession.builder.getOrCreate()
@@ -23,25 +23,25 @@ def numero(coluna: str) -> str:
 
 
 def dados() -> "pyspark.sql.DataFrame":
-    return spark.table(TABELA).filter((F.col("uf") == "MG") & LINHA_DE_DADO)
+    return spark.table(TABELA).filter((F.col("uf") == "MG") & DATA_LINE)
 
 
 def estacoes() -> pd.DataFrame:
     def do_cabecalho(prefixo: str, nome: str):
         return F.max(F.when(F.col("c00").startswith(prefixo), F.col("c01"))).alias(nome)
 
-    df = (spark.table(TABELA).filter((F.col("uf") == "MG") & ~LINHA_DE_DADO).groupBy("arquivo", "ano")
+    df = (spark.table(TABELA).filter((F.col("uf") == "MG") & ~DATA_LINE).groupBy("arquivo", "ano")
           .agg(do_cabecalho("LATITUDE", "lat"), do_cabecalho("LONGITUDE", "lon"), do_cabecalho("ALTITUDE", "alt"))
           .toPandas())
     for coluna in ("lat", "lon", "alt"):
         df[coluna] = pd.to_numeric(df[coluna].str.replace(",", "."), errors="coerce")
-    return df.join(df.arquivo.str.extract(figures.COD_NOME_DO_ARQUIVO))
+    return df.join(df.arquivo.str.extract(figures.CODE_AND_NAME_IN_FILE))
 
 
 def ausentes() -> pd.DataFrame:
     base = dados().withColumn("hora", HORA_UTC)
-    de_dia = F.col("hora").between(*figures.HORA_DIA_UTC)
-    de_noite = (F.col("hora") >= figures.HORA_NOITE_UTC[0]) | (F.col("hora") <= figures.HORA_NOITE_UTC[1])
+    de_dia = F.col("hora").between(*figures.DAY_HOURS_UTC)
+    de_noite = (F.col("hora") >= figures.NIGHT_HOURS_UTC[0]) | (F.col("hora") <= figures.NIGHT_HOURS_UTC[1])
 
     def sem_medida(coluna: str):
         return F.coalesce(F.col(coluna), F.lit("")).isin("", "-9999")

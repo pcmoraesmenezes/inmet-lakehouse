@@ -2,16 +2,16 @@
 import numpy as np
 import pandas as pd
 
-from core.geo import RAIO_TERRA_KM
+from core.geo import EARTH_RADIUS_KM
 
 
-def distancias_km(lat: float, lon: float, lats: np.ndarray, lons: np.ndarray) -> np.ndarray:
+def distances_km(lat: float, lon: float, lats: np.ndarray, lons: np.ndarray) -> np.ndarray:
     p1, p2 = np.radians(lat), np.radians(lats)
     a = np.sin((p2 - p1) / 2) ** 2 + np.cos(p1) * np.cos(p2) * np.sin(np.radians(lons - lon) / 2) ** 2
-    return 2 * RAIO_TERRA_KM * np.arcsin(np.sqrt(a))
+    return 2 * EARTH_RADIUS_KM * np.arcsin(np.sqrt(a))
 
 
-def pontos_por_ano(geracao: pd.DataFrame, ligados: pd.DataFrame) -> pd.DataFrame:
+def points_by_year(geracao: pd.DataFrame, ligados: pd.DataFrame) -> pd.DataFrame:
     """Acrescenta a cada unidade e ano a coordenada mediana das usinas vigentes naquele ano."""
     com_local = ligados.loc[ligados.has_coordinates.eq(True), ["unidade", "inicio", "fim", "lat", "lon"]]
     pares = geracao[["unidade", "ano"]].drop_duplicates().merge(com_local, on="unidade")
@@ -23,7 +23,7 @@ def pontos_por_ano(geracao: pd.DataFrame, ligados: pd.DataFrame) -> pd.DataFrame
     return geracao.merge(pontos, on=["unidade", "ano"], how="left")
 
 
-def mais_proxima(pontos: pd.DataFrame, estacoes: pd.DataFrame) -> pd.DataFrame:
+def nearest(pontos: pd.DataFrame, estacoes: pd.DataFrame) -> pd.DataFrame:
     """Para cada ponto, a estação do mesmo ano mais próxima e a distância; vazio quando não há."""
     por_ano = {ano: (g.cod.to_numpy(), g.lat.to_numpy(float), g.lon.to_numpy(float)) for ano, g in estacoes.groupby("ano")}
     achados = []
@@ -32,7 +32,7 @@ def mais_proxima(pontos: pd.DataFrame, estacoes: pd.DataFrame) -> pd.DataFrame:
             achados.append((None, float("nan")))
             continue
         cods, lats, lons = por_ano[p.ano]
-        km = distancias_km(p.lat, p.lon, lats, lons)
+        km = distances_km(p.lat, p.lon, lats, lons)
         i = int(np.argmin(km))
         achados.append((cods[i], float(km[i])))
     return pontos.assign(estacao=[c for c, _ in achados], km=[k for _, k in achados])

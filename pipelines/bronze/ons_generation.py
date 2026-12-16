@@ -4,12 +4,12 @@ import sys
 from functools import reduce
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[2] if "__file__" in globals() else Path.cwd().parents[1]
-sys.path.insert(0, str(RAIZ))
+ROOT = Path(__file__).resolve().parents[2] if "__file__" in globals() else Path.cwd().parents[1]
+sys.path.insert(0, str(ROOT))
 
 from pyspark.sql import SparkSession, functions as F
 
-from core.manifest import ultimos_por_url
+from core.manifest import latest_by_url
 
 RAW = Path("/Volumes/workspace/inmet/raw/ons")
 TABELA = "workspace.bronze.ons_generation"
@@ -21,7 +21,7 @@ spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 def manifesto() -> list[dict]:
     linhas = (RAW / "manifest.jsonl").read_text(encoding="utf-8").splitlines()
-    return ultimos_por_url([json.loads(linha) for linha in linhas])
+    return latest_by_url([json.loads(linha) for linha in linhas])
 
 
 def como_texto(registro: dict, tipos: dict[str, list[str]]):
@@ -31,7 +31,7 @@ def como_texto(registro: dict, tipos: dict[str, list[str]]):
                      F.lit(registro["ano"]).alias("ano"), F.lit(registro["sha256"]).alias("sha256"))
 
 
-def carregar_ano(ano: int, registros: list[dict], tipos: dict) -> bool:
+def load_year(ano: int, registros: list[dict], tipos: dict) -> bool:
     # Cada arquivo vira texto antes de juntar: a mesma coluna muda de tipo entre um arquivo e outro.
     partes = [como_texto(r, tipos) for r in registros]
     df = reduce(lambda a, b: a.unionByName(b, allowMissingColumns=True), partes)
@@ -77,7 +77,7 @@ def perfil() -> None:
 def main() -> None:
     registros, tipos = manifesto(), {}
     anos = sorted({r["ano"] for r in registros})
-    resultados = [carregar_ano(a, [r for r in registros if r["ano"] == a], tipos) for a in anos]
+    resultados = [load_year(a, [r for r in registros if r["ano"] == a], tipos) for a in anos]
     print("\ntipos de coluna por arquivo:")
     for assinatura, arquivos in tipos.items():
         print(f"{len(arquivos)} arquivo(s), como {arquivos[0]}: {assinatura}")

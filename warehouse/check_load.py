@@ -6,28 +6,28 @@ import sys
 import psycopg
 
 from warehouse.connection import abrir
-from core.source_files import ler_bruto, listar_arquivos
-from core.transform import COLUNAS_MEDIDA
+from core.source_files import read_raw, list_files
+from core.transform import MEASURE_COLUMNS
 
-TOLERANCIA_SOMA = 1e-6
+SUM_TOLERANCE = 1e-6
 
 
-def do_csv(ano: int) -> tuple[int, int, list[int], list[float]]:
-    arquivos = listar_arquivos(ano)
-    linhas, contagem, soma = 0, [0] * len(COLUNAS_MEDIDA), [0.0] * len(COLUNAS_MEDIDA)
+def from_csv(ano: int) -> tuple[int, int, list[int], list[float]]:
+    arquivos = list_files(ano)
+    linhas, contagem, soma = 0, [0] * len(MEASURE_COLUMNS), [0.0] * len(MEASURE_COLUMNS)
     for caminho in arquivos:
-        _, dados = ler_bruto(caminho)
+        _, dados = read_raw(caminho)
         linhas += len(dados)
         for l in dados:
-            for i, v in enumerate(l[2:2 + len(COLUNAS_MEDIDA)]):
+            for i, v in enumerate(l[2:2 + len(MEASURE_COLUMNS)]):
                 if v not in ("", "-9999"):
                     contagem[i] += 1
                     soma[i] += float(v.replace(",", "."))
     return linhas, len(arquivos), contagem, soma
 
 
-def do_banco(cur: psycopg.Cursor, ano: int) -> tuple[int, int, list[int], list[float]]:
-    agregados = ", ".join(f"count({c}), coalesce(sum({c}::double precision), 0)" for c in COLUNAS_MEDIDA)
+def from_database(cur: psycopg.Cursor, ano: int) -> tuple[int, int, list[int], list[float]]:
+    agregados = ", ".join(f"count({c}), coalesce(sum({c}::double precision), 0)" for c in MEASURE_COLUMNS)
     cur.execute(
         f"SELECT count(*), count(DISTINCT cod), {agregados} FROM dw.medicao "
         "WHERE EXTRACT(year FROM observed_at_utc) = %s", (ano,))
@@ -42,10 +42,10 @@ def main() -> None:
     falhou = False
     with abrir() as dw, dw.cursor() as cur:
         for ano in anos:
-            csv_linhas, csv_est, csv_cont, csv_soma = do_csv(ano)
-            db_linhas, db_est, db_cont, db_soma = do_banco(cur, ano)
+            csv_linhas, csv_est, csv_cont, csv_soma = from_csv(ano)
+            db_linhas, db_est, db_cont, db_soma = from_database(cur, ano)
             dif = max((abs(a - b) / max(abs(a), 1e-9) for a, b in zip(csv_soma, db_soma)), default=0)
-            ok = (csv_linhas, csv_est, csv_cont) == (db_linhas, db_est, db_cont) and dif < TOLERANCIA_SOMA
+            ok = (csv_linhas, csv_est, csv_cont) == (db_linhas, db_est, db_cont) and dif < SUM_TOLERANCE
             falhou |= not ok
             print(f"{ano}: {'OK' if ok else 'DIVERGE'} linhas {db_linhas}/{csv_linhas}, estacoes {db_est}/{csv_est}, "
                   f"contagens por coluna {'iguais' if csv_cont == db_cont else 'DIFERENTES'}, "

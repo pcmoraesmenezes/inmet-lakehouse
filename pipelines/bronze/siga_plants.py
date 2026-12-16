@@ -3,12 +3,12 @@ import json
 import sys
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[2] if "__file__" in globals() else Path.cwd().parents[1]
-sys.path.insert(0, str(RAIZ))
+ROOT = Path(__file__).resolve().parents[2] if "__file__" in globals() else Path.cwd().parents[1]
+sys.path.insert(0, str(ROOT))
 
 from pyspark.sql import SparkSession, functions as F
 
-from core.source_csv import coluna_delta, formato
+from core.source_csv import delta_column_name, formato
 
 RAW = Path("/Volumes/workspace/inmet/raw")
 TABELA = "workspace.bronze.siga_plants"
@@ -28,7 +28,7 @@ def carregar():
     codificacao, separador = formato(caminho.read_bytes())
     df = (spark.read.option("header", True).option("sep", separador).option("encoding", codificacao)
           .option("multiLine", True).option("escape", '"').csv(str(caminho)))
-    df = df.toDF(*[coluna_delta(c) for c in df.columns]).withColumn("sha256", F.lit(registro["sha256"]))
+    df = df.toDF(*[delta_column_name(c) for c in df.columns]).withColumn("sha256", F.lit(registro["sha256"]))
     df.write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable(TABELA)
     print(f"{codificacao}, separador {separador!r}")
     return spark.table(TABELA)

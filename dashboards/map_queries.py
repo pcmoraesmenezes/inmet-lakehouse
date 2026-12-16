@@ -2,8 +2,8 @@
 from dataclasses import dataclass
 from decimal import Decimal
 
-from core.fingerprint import soma_sql
-from core.monthly_report import HORAS_DE_SOL_DO_DIA_COMPLETO, KJ_POR_KWH, impressao
+from core.fingerprint import sum_sql
+from core.monthly_report import SUN_HOURS_OF_FULL_DAY, KJ_PER_KWH, impressao
 
 # Menos dias que isto deixa a estação comparada em estações do ano diferentes das outras.
 DIAS_COMPLETOS_MINIMOS = 330
@@ -29,8 +29,8 @@ class Mapa:
 
 MAPAS = (
     Mapa("01_sol.png", "Onde bate mais sol no Brasil?", "mais escuro, mais sol", "kWh por m²\npor dia",
-         "m.radiation_kj_m2", f"COUNT(CASE WHEN m.radiation_kj_m2 > 0 THEN 1 END) >= {HORAS_DE_SOL_DO_DIA_COMPLETO}",
-         f"COUNT(*) * {KJ_POR_KWH}", 3, ("#fbd9ae", "#e8871e", "#a34a06", "#4a1c02")),
+         "m.radiation_kj_m2", f"COUNT(CASE WHEN m.radiation_kj_m2 > 0 THEN 1 END) >= {SUN_HOURS_OF_FULL_DAY}",
+         f"COUNT(*) * {KJ_PER_KWH}", 3, ("#fbd9ae", "#e8871e", "#a34a06", "#4a1c02")),
     Mapa("02_vento.png", "Onde venta mais no Brasil?", "mais escuro, mais vento", "metros por\nsegundo",
          "m.wind_speed_ms", f"COUNT(m.wind_speed_ms) >= {HORAS_DE_VENTO_DO_DIA_COMPLETO}",
          "SUM(horas)", 0.3, ("#cfe3f5", "#5b9bd5", "#1f5f99", "#08264a")),
@@ -42,7 +42,7 @@ def sql_por_estacao(mapa: Mapa, motor: str, origem: str, ano: int) -> str:
     estacao = "cod, nome, uf, regiao, latitude, longitude"
     latitude, longitude = COORDENADAS[motor]
     por_dia = (f"SELECT e.cod, e.nome, e.uf, e.regiao, {latitude} AS latitude, {longitude} AS longitude, "
-               f"{soma_sql(mapa.coluna, motor)} AS soma, COUNT({mapa.coluna}) AS horas FROM {origem} "
+               f"{sum_sql(mapa.coluna, motor)} AS soma, COUNT({mapa.coluna}) AS horas FROM {origem} "
                f"WHERE m.observed_at_utc >= '{ano}-01-01' AND m.observed_at_utc < '{ano + 1}-01-01' "
                f"GROUP BY e.cod, e.nome, e.uf, e.regiao, {latitude}, {longitude}, CAST(m.observed_at_utc AS DATE) "
                f"HAVING {mapa.dia_completo}")

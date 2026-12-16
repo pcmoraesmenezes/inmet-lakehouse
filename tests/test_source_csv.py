@@ -1,4 +1,4 @@
-from core.source_csv import coluna_delta, formato
+from core.source_csv import delta_column_name, formato
 
 
 def test_formato_pela_codificacao_e_pelo_cabecalho():
@@ -7,4 +7,4 @@ def test_formato_pela_codificacao_e_pelo_cabecalho():
 
 
 def test_nome_de_coluna_sem_caractere_recusado():
-    assert coluna_delta("\ufeffPotência (kW)") == "Potência_kW_"
+    assert delta_column_name("\ufeffPotência (kW)") == "Potência_kW_"

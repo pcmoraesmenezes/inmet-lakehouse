@@ -10,13 +10,13 @@ from pathlib import Path
 from warehouse.connection import abrir
 
 GABARITO = Path(__file__).resolve().parent.parent / "analysis" / "expected_bronze_br.json"
-LINHAS_QUE_NAO_SAO_MEDICAO = 9
+NON_MEASUREMENT_LINES = 9
 
 
 def esperado() -> dict[int, tuple[int, int]]:
     gabarito = json.loads(GABARITO.read_text(encoding="utf-8"))
-    return {int(ano): (g["linhas"] - LINHAS_QUE_NAO_SAO_MEDICAO * g["csv"],
-                       g["por_uf"]["MG"]["linhas"] - LINHAS_QUE_NAO_SAO_MEDICAO * g["por_uf"]["MG"]["csv"])
+    return {int(ano): (g["linhas"] - NON_MEASUREMENT_LINES * g["csv"],
+                       g["por_uf"]["MG"]["linhas"] - NON_MEASUREMENT_LINES * g["por_uf"]["MG"]["csv"])
             for ano, g in gabarito.items()}
 
 

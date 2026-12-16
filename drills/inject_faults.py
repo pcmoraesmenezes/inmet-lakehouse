@@ -10,8 +10,8 @@ import zipfile
 from collections import defaultdict
 from pathlib import Path
 
-PASTA = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
-sys.path.insert(0, str(PASTA.parent))
+FOLDER = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
+sys.path.insert(0, str(FOLDER.parent))
 
 from pyspark.sql import SparkSession
 
@@ -26,7 +26,7 @@ ANO = 2024
 ESTACOES = ("A502", "A505", "A507")
 
 spark = SparkSession.builder.getOrCreate()
-spec = importlib.util.spec_from_file_location("incremental", PASTA.parent / "pipelines/jobs/incremental.py")
+spec = importlib.util.spec_from_file_location("incremental", FOLDER.parent / "pipelines/jobs/incremental.py")
 incremental = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(incremental)
 
@@ -43,8 +43,8 @@ def etapas_de_teste(rotulo: str) -> tuple:
 
 
 def amostra() -> dict[str, bytes]:
-    registro = extract_zip.ler_manifesto(VOLUME)[ANO]
-    return {nome: conteudo for nome, conteudo in intake.ler_zip(VOLUME / registro["arquivo"])
+    registro = extract_zip.read_manifest(VOLUME)[ANO]
+    return {nome: conteudo for nome, conteudo in intake.read_zip(VOLUME / registro["arquivo"])
             if "_MG_" in nome and nome.split("_")[3] in ESTACOES}
 
 
@@ -74,18 +74,18 @@ def main() -> None:
     entregar(bons, "base")
     base = na_ouro()
     resultado = []
-    for falha in faults.FALHAS:
+    for falha in faults.FAULTS:
         nome, como = falha.__name__, ""
         try:
             entregar(falha(bons), nome)
-        except intake.EntradaRecusada as e:
+        except intake.IntakeRejected as e:
             como = f"ano recusado: {e}"
         else:
             reasons = spark.sql(f"SELECT reasons FROM {SCHEMA}.quarantine").collect()
             if reasons:
                 como = f"quarentena: {sorted({m.reasons for m in reasons})}"
         agora = na_ouro()
-        if nome == "valor_fora_de_faixa":
+        if nome == "out_of_range_value":
             limpa = agora.linhas == base.linhas - 1 and agora.maxima <= 60
         else:
             limpa = agora == base

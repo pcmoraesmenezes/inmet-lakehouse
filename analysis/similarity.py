@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from core.proximity import distancias_km
+from core.proximity import distances_km
 
 ANO = 2024
 FAIXAS_KM = [0, 25, 50, 75, 100, 150, 200]
@@ -33,16 +33,16 @@ def por_faixa(correlacao: pd.DataFrame, locais: pd.DataFrame) -> list[dict]:
     codigos = correlacao.columns
     lat, lon = locais.lat[codigos].to_numpy(float), locais.lon[codigos].to_numpy(float)
     matriz = correlacao.to_numpy()
-    pares = [(distancias_km(lat[i], lon[i], lat[i + 1:], lon[i + 1:]), matriz[i, i + 1:]) for i in range(len(codigos) - 1)]
+    pares = [(distances_km(lat[i], lon[i], lat[i + 1:], lon[i + 1:]), matriz[i, i + 1:]) for i in range(len(codigos) - 1)]
     km = np.concatenate([p[0] for p in pares])
     r = np.concatenate([p[1] for p in pares])
     resultado = []
     for de, ate in zip(FAIXAS_KM, FAIXAS_KM[1:]):
-        na_faixa = r[(km > de) & (km <= ate) & ~np.isnan(r)]
-        if len(na_faixa):
-            resultado.append({"de_km": de, "ate_km": ate, "pares": int(len(na_faixa)),
-                              "mediana": round(float(np.median(na_faixa)), 2),
-                              "quartil_baixo": round(float(np.quantile(na_faixa, 0.25)), 2)})
+        in_range_rule = r[(km > de) & (km <= ate) & ~np.isnan(r)]
+        if len(in_range_rule):
+            resultado.append({"de_km": de, "ate_km": ate, "pares": int(len(in_range_rule)),
+                              "mediana": round(float(np.median(in_range_rule)), 2),
+                              "quartil_baixo": round(float(np.quantile(in_range_rule, 0.25)), 2)})
     return resultado
 
 

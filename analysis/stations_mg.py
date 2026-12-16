@@ -2,14 +2,14 @@
 import re
 from pathlib import Path
 
-CSV_MG = Path(__file__).resolve().parent.parent / "work" / "csv_mg"
+MG_CSV_DIR = Path(__file__).resolve().parent.parent / "work" / "csv_mg"
 NOME = re.compile(r"INMET_\w+_MG_(?P<cod>[A-Z]\d+)_(?P<nome>.+)_(?P<ini>\d\d-\d\d-\d{4})_A_(?P<fim>\d\d-\d\d-\d{4})\.CSV", re.I)
 
 
 def ler() -> tuple[dict[str, dict[int, tuple[str, str]]], dict[str, set[str]]]:
     por_cod: dict[str, dict[int, tuple[str, str]]] = {}
     nomes: dict[str, set[str]] = {}
-    for pasta in sorted(CSV_MG.iterdir()):
+    for pasta in sorted(MG_CSV_DIR.iterdir()):
         ano = int(pasta.name)
         for arq in pasta.glob("*"):
             m = NOME.fullmatch(arq.name)

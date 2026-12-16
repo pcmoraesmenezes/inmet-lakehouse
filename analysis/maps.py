@@ -31,7 +31,7 @@ def desenhar(mapa: Mapa, estacoes: pd.DataFrame, suspeitas: int, ano: int) -> No
                  f"{len(estacoes)} estações do INMET em {ano}: {mapa.leitura}. "
                  f"Fora do mapa, {suspeitas} com leitura suspeita.", (10, 10))
     ax = fig.add_axes([0.02, 0.02, 0.84, 0.86])
-    for aneis in geo.carregar_contornos().values():
+    for aneis in geo.load_outlines().values():
         for anel in aneis:
             ax.add_patch(Polygon(anel, closed=True, facecolor="white", edgecolor=COR["borda"], linewidth=0.8))
     pontos = ax.scatter(estacoes.lon, estacoes.lat, c=estacoes.valor,

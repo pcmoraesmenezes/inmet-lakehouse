@@ -21,7 +21,7 @@ def preparar(ano: int):
         F.expr("try_cast(val_geracao AS double)").alias("generation_mw_avg"), "ano")
 
 
-def carregar_ano(ano: int) -> None:
+def load_year(ano: int) -> None:
     escrita = preparar(ano).write.format("delta")
     if spark.catalog.tableExists(PRATA):
         escrita.mode("overwrite").option("replaceWhere", f"ano = {ano}").saveAsTable(PRATA)
@@ -68,7 +68,7 @@ def sem_ceg() -> None:
 def main() -> None:
     resultados = []
     for ano in sorted(r.ano for r in spark.table(BRONZE).select("ano").distinct().collect()):
-        carregar_ano(ano)
+        load_year(ano)
         resultados.append(conferir_ano(ano))
     relogio()
     sem_ceg()

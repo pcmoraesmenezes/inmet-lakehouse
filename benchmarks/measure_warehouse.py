@@ -5,7 +5,7 @@ import time
 import psycopg
 
 from warehouse.connection import abrir
-from core.source_files import CSV_MG
+from core.source_files import MG_CSV_DIR
 from warehouse.run import processar
 
 ANO, ESTACAO, DIA = 2025, "A502", "2025-03-15"
@@ -29,7 +29,7 @@ def main() -> None:
         linhas, tabela, indice, banco = cur.fetchone()
         print(f"medicao: {linhas} linhas, tabela {tabela}, indices {indice}, banco {banco}")
 
-        arquivo = next((CSV_MG / str(ANO)).glob(f"*_{ESTACAO}_*.CSV"))
+        arquivo = next((MG_CSV_DIR / str(ANO)).glob(f"*_{ESTACAO}_*.CSV"))
         tempos = []
         for _ in range(REPETICOES):
             inicio = time.perf_counter()

@@ -1,10 +1,10 @@
 """Carrega: grava estacao e medicao no Postgres sobrescrevendo o ano, e registra cada carga."""
 import psycopg
 
-from core.transform import COLUNAS_MEDIDA
+from core.transform import MEASURE_COLUMNS
 
-SQL_COPY = f"COPY dw.medicao (cod, observed_at_utc, {', '.join(COLUNAS_MEDIDA)}) FROM STDIN"
-SQL_ESTACAO = """
+SQL_COPY = f"COPY dw.medicao (cod, observed_at_utc, {', '.join(MEASURE_COLUMNS)}) FROM STDIN"
+STATION_SQL = """
     INSERT INTO dw.estacao (cod, nome, uf, regiao, latitude, longitude, altitude, founded_on)
     VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
     ON CONFLICT (cod) DO UPDATE SET
@@ -16,7 +16,7 @@ SQL_ESTACAO = """
 
 def carregar(dw: psycopg.Connection, ano: int, estacao: tuple, medicoes: list[tuple]) -> None:
     with dw.transaction(), dw.cursor() as cur:
-        cur.execute(SQL_ESTACAO, estacao)
+        cur.execute(STATION_SQL, estacao)
         cur.execute(
             "DELETE FROM dw.medicao WHERE cod = %s "
             "AND observed_at_utc >= make_date(%s, 1, 1) AND observed_at_utc < make_date(%s + 1, 1, 1)",
@@ -27,17 +27,17 @@ def carregar(dw: psycopg.Connection, ano: int, estacao: tuple, medicoes: list[tu
                 copia.write_row(linha)
 
 
-def abrir_carga(ctl: psycopg.Connection, ano: int, arquivo: str) -> int:
+def open_load(ctl: psycopg.Connection, ano: int, arquivo: str) -> int:
     return ctl.execute(
         "INSERT INTO dw.carga (ano, arquivo) VALUES (%s, %s) RETURNING id", (ano, arquivo)
     ).fetchone()[0]
 
 
-def fechar_carga(ctl: psycopg.Connection, carga_id: int, linhas: int) -> None:
+def close_load(ctl: psycopg.Connection, carga_id: int, linhas: int) -> None:
     ctl.execute("UPDATE dw.carga SET status = 'ok', linhas = %s, fim = now() WHERE id = %s",
                 (linhas, carga_id))
 
 
-def falhar_carga(ctl: psycopg.Connection, carga_id: int, erro: str) -> None:
+def fail_load(ctl: psycopg.Connection, carga_id: int, erro: str) -> None:
     ctl.execute("UPDATE dw.carga SET status = 'erro', erro = %s, fim = now() WHERE id = %s",
                 (erro, carga_id))

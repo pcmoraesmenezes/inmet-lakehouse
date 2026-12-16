@@ -6,14 +6,14 @@ import sys
 import time
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[1] if "__file__" in globals() else Path.cwd().parent
-sys.path.insert(0, str(RAIZ))
+ROOT = Path(__file__).resolve().parents[1] if "__file__" in globals() else Path.cwd().parent
+sys.path.insert(0, str(ROOT))
 
 from pyspark.sql import SparkSession, functions as F
 
 from benchmarks.queries import ORIGENS
-from core.fingerprint import SOMAS, resumo
-from core.monthly_report import impressao, montar_csv, sql_do_mes
+from core.fingerprint import SUMS, resumo
+from core.monthly_report import impressao, build_csv, month_sql
 
 ANO = 2024
 LIMITE_S = 300
@@ -25,14 +25,14 @@ spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 
 def tabela_inteira() -> dict[int, str]:
-    registros = spark.sql(f"SELECT d.cod, f.ano, count(*), {SOMAS['lakehouse']} FROM {FATO} f "
+    registros = spark.sql(f"SELECT d.cod, f.ano, count(*), {SUMS['lakehouse']} FROM {FATO} f "
                           f"JOIN {DIM_ESTACAO} d USING (station_sk) GROUP BY d.cod, f.ano").collect()
     return resumo([tuple(r) for r in registros])
 
 
 def relatorio() -> list[str]:
-    return [impressao(montar_csv([tuple(r) for r in spark.sql(
-        sql_do_mes("lakehouse", ORIGENS["lakehouse"], ANO, mes)).collect()])) for mes in range(1, 13)]
+    return [impressao(build_csv([tuple(r) for r in spark.sql(
+        month_sql("lakehouse", ORIGENS["lakehouse"], ANO, mes)).collect()])) for mes in range(1, 13)]
 
 
 def republicar_com_erro() -> None:

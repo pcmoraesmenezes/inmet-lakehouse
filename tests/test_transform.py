@@ -3,16 +3,16 @@ from pathlib import Path
 
 import pytest
 
-from core.source_files import ler_bruto
-from core.transform import COLUNAS_MEDIDA, escolher_formato, periodo_do_dia, transformar, valor
+from core.source_files import read_raw
+from core.transform import MEASURE_COLUMNS, pick_format, day_period, transformar, valor
 
 DADOS = Path(__file__).resolve().parent / "data"
-RADIACAO = 2 + COLUNAS_MEDIDA.index("radiation_kj_m2")
-VENTO = 2 + COLUNAS_MEDIDA.index("wind_speed_ms")
+RADIACAO = 2 + MEASURE_COLUMNS.index("radiation_kj_m2")
+WIND_FIELD = 2 + MEASURE_COLUMNS.index("wind_speed_ms")
 
 
 def ler(ano: int):
-    return transformar(*ler_bruto(DADOS / f"A502_{ano}.csv"))
+    return transformar(*read_raw(DADOS / f"A502_{ano}.csv"))
 
 
 @pytest.mark.parametrize("ano, radiacao_meia_noite", [(2018, None), (2019, None), (2024, "0")])
@@ -27,16 +27,16 @@ def test_tres_versoes_do_arquivo_viram_os_mesmos_tipos(ano, radiacao_meia_noite)
 def test_ausente_vira_nulo_e_virgula_decimal_vira_ponto():
     _, medicoes = ler(2024)
     assert medicoes[1][RADIACAO] == ".4"
-    assert medicoes[0][VENTO] is None
+    assert medicoes[0][WIND_FIELD] is None
     assert valor("-9999") is None
 
 
 def test_formato_de_data_desconhecido_e_recusado():
     with pytest.raises(ValueError):
-        escolher_formato("01.01.2030", ("%Y-%m-%d", "%d/%m/%y"))
+        pick_format("01.01.2030", ("%Y-%m-%d", "%d/%m/%y"))
 
 
 @pytest.mark.parametrize("hora, periodo", [(9, "transicao"), (10, "dia"), (20, "dia"), (21, "transicao"),
                                            (23, "noite"), (0, "noite"), (8, "noite")])
 def test_limites_do_periodo_do_dia(hora, periodo):
-    assert periodo_do_dia(hora) == periodo
+    assert day_period(hora) == periodo

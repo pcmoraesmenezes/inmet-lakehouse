@@ -2,8 +2,8 @@
 import sys
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[2] if "__file__" in globals() else Path.cwd().parents[1]
-sys.path.insert(0, str(RAIZ))
+ROOT = Path(__file__).resolve().parents[2] if "__file__" in globals() else Path.cwd().parents[1]
+sys.path.insert(0, str(ROOT))
 
 import pandas as pd
 from pyspark.sql import SparkSession, functions as F
@@ -58,12 +58,12 @@ def gravar(tabela: pd.DataFrame) -> None:
 
 
 def main() -> None:
-    pontos = proximity.pontos_por_ano(geracao_por_ano(), ligacao())
+    pontos = proximity.points_by_year(geracao_por_ano(), ligacao())
     todas = estacoes()
     sem_local = pontos[pontos.lat.isna()].mwh.sum() / pontos.mwh.sum()
     print(f"energia ligável sem coordenada no ano: {100 * sem_local:.1f}%")
     for minimo in DIAS_MINIMOS:
-        medidas = pd.concat([proximity.mais_proxima(pontos[pontos.tipo == tipo], todas[todas[medida] >= minimo])
+        medidas = pd.concat([proximity.nearest(pontos[pontos.tipo == tipo], todas[todas[medida] >= minimo])
                              for tipo, medida in MEDIDA_DO_TIPO.items()], ignore_index=True)
         if minimo == DIAS_DA_JUNCAO:
             tabela = proximity.juncao(medidas, LIMITE_KM)

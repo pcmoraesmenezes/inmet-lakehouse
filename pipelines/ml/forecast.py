@@ -2,13 +2,13 @@
 import sys
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[2] if "__file__" in globals() else Path.cwd().parents[1]
-sys.path.insert(0, str(RAIZ))
+ROOT = Path(__file__).resolve().parents[2] if "__file__" in globals() else Path.cwd().parents[1]
+sys.path.insert(0, str(ROOT))
 
 from pyspark.sql import SparkSession, functions as F
 from sklearn.ensemble import HistGradientBoostingRegressor
 
-from core.forecast import erro_medio
+from core.forecast import mean_error
 
 ATRIBUTOS = "workspace.gold.forecast_features"
 ANOS_DE_TREINO = (2022, 2023)
@@ -50,7 +50,7 @@ def avaliar(tipo: str):
         futuro[nome] = modelo.predict(futuro[atributos].astype(float)).clip(min=0)
     futuro = futuro.rename(columns={"geracao_24h": "mesma_hora_de_ontem"})
     print(f"\n{tipo}: treino com {len(passado)} horas, teste com {futuro.unidade.nunique()} usinas ou conjuntos")
-    resultado = erro_medio(futuro, ["mesma_hora_de_ontem", "media_7_dias", *variantes])
+    resultado = mean_error(futuro, ["mesma_hora_de_ontem", "media_7_dias", *variantes])
     print(resultado.to_string(index=False))
     return resultado
 

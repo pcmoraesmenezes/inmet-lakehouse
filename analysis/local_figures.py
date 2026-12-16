@@ -6,19 +6,19 @@ import numpy as np
 import pandas as pd
 
 from analysis import figures
-from core.source_files import CSV_MG, ler_bruto
+from core.source_files import MG_CSV_DIR, read_raw
 from core.transform import decimal
 
-SAIDA = CSV_MG.parent / "figuras_local"
-COLUNAS_MEDIDA = figures.MEDIDAS
+SAIDA = MG_CSV_DIR.parent / "figuras_local"
+MEASURE_COLUMNS = figures.MEDIDAS
 
 
 def estacoes() -> pd.DataFrame:
     linhas = []
-    for pasta in sorted(CSV_MG.iterdir()):
+    for pasta in sorted(MG_CSV_DIR.iterdir()):
         for arq in sorted(pasta.glob("*.CSV")):
-            _, _, _, _, lat, lon, alt, _ = ler_bruto(arq)[0]
-            nome_do_arquivo = figures.COD_NOME_DO_ARQUIVO.fullmatch(arq.name)
+            _, _, _, _, lat, lon, alt, _ = read_raw(arq)[0]
+            nome_do_arquivo = figures.CODE_AND_NAME_IN_FILE.fullmatch(arq.name)
             linhas.append(dict(arquivo=arq.name, ano=int(pasta.name), cod=nome_do_arquivo["cod"], nome=nome_do_arquivo["nome"],
                                lat=decimal(lat), lon=decimal(lon), alt=decimal(alt)))
     return pd.DataFrame(linhas)
@@ -35,17 +35,17 @@ def numerico(coluna: pd.Series) -> pd.Series:
 
 def agregados() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     ausentes, faixas, temp = [], [], []
-    for pasta in sorted(CSV_MG.iterdir()):
+    for pasta in sorted(MG_CSV_DIR.iterdir()):
         ano = int(pasta.name)
-        valores = {c: [] for c in COLUNAS_MEDIDA}
-        linhas, falta = 0, np.zeros(len(COLUNAS_MEDIDA), dtype=int)
+        valores = {c: [] for c in MEASURE_COLUMNS}
+        linhas, falta = 0, np.zeros(len(MEASURE_COLUMNS), dtype=int)
         dia, noite, rad_dia, rad_noite = 0, 0, 0, 0
         for arq in sorted(pasta.glob("*.CSV")):
             df = ler_medidas(arq)
             hora = df.pop(1).str.extract(r"(\d{2})")[0].astype(int)
-            de_dia = hora.between(*figures.HORA_DIA_UTC).to_numpy()
-            de_noite = ((hora >= figures.HORA_NOITE_UTC[0]) | (hora <= figures.HORA_NOITE_UTC[1])).to_numpy()
-            df.columns = COLUNAS_MEDIDA
+            de_dia = hora.between(*figures.DAY_HOURS_UTC).to_numpy()
+            de_noite = ((hora >= figures.NIGHT_HOURS_UTC[0]) | (hora <= figures.NIGHT_HOURS_UTC[1])).to_numpy()
+            df.columns = MEASURE_COLUMNS
             linhas += len(df)
             falta += df.isin(["", "-9999"]).sum().to_numpy()
             sem_radiacao = df["c06"].isin(["", "-9999"]).to_numpy()
@@ -53,12 +53,12 @@ def agregados() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
             noite += int(de_noite.sum())
             rad_dia += int((sem_radiacao & de_dia).sum())
             rad_noite += int((sem_radiacao & de_noite).sum())
-            numeros = {c: numerico(df[c]) for c in COLUNAS_MEDIDA}
-            for c in COLUNAS_MEDIDA:
+            numeros = {c: numerico(df[c]) for c in MEASURE_COLUMNS}
+            for c in MEASURE_COLUMNS:
                 valores[c].append(numeros[c].dropna().to_numpy())
             t = numeros["c07"]
             temp.append(dict(arquivo=arq.name, ano=ano, temp_media=t.mean(), cobertura=t.notna().mean()))
-        for c, f in zip(COLUNAS_MEDIDA, falta):
+        for c, f in zip(MEASURE_COLUMNS, falta):
             if c == "c06":
                 ausentes.append(dict(ano=ano, variavel="c06", linhas=dia, ausentes=rad_dia))
                 ausentes.append(dict(ano=ano, variavel="c06n", linhas=noite, ausentes=rad_noite))

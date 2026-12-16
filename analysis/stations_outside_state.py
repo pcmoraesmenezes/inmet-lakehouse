@@ -5,22 +5,22 @@ Uso: python3 -m analysis.stations_outside_state
 from collections import defaultdict
 
 from core import geo
-from core.source_files import cabecalhos_do_zip
+from core.source_files import headers_from_zip
 from core.transform import decimal
 
-ANOS = range(2016, 2026)
+YEARS = range(2016, 2026)
 
 
 def fora_da_uf() -> dict[tuple[str, str, str], list[tuple[int, float | None]]]:
-    contornos = geo.carregar_contornos()
+    contornos = geo.load_outlines()
     fora = defaultdict(list)
-    for ano in ANOS:
-        for _, (_, uf, nome, cod, lat, lon, _, _) in cabecalhos_do_zip(ano):
+    for ano in YEARS:
+        for _, (_, uf, nome, cod, lat, lon, _, _) in headers_from_zip(ano):
             lat, lon = decimal(lat), decimal(lon)
             if lat is None or lon is None:
                 fora[(uf, cod, nome)].append((ano, None))
-            elif not geo.na_uf(lon, lat, contornos[uf]):
-                fora[(uf, cod, nome)].append((ano, geo.distancia_a_fronteira_km(lon, lat, contornos[uf])))
+            elif not geo.is_in_state(lon, lat, contornos[uf]):
+                fora[(uf, cod, nome)].append((ano, geo.distance_to_border_km(lon, lat, contornos[uf])))
     return fora
 
 
@@ -30,7 +30,7 @@ def main() -> None:
         distancias = [d for _, d in anos if d is not None]
         distancia = f"{max(distancias):.0f} km" if distancias else "sem coordenada"
         print(f"{uf} {cod} {nome}: {len(anos)} ano(s), até {distancia} da fronteira")
-    print(f"{len(fora)} estações, {sum(len(a) for a in fora.values())} estações-ano fora da UF com tolerância de {geo.TOLERANCIA_FRONTEIRA_KM} km")
+    print(f"{len(fora)} estações, {sum(len(a) for a in fora.values())} estações-ano fora da UF com tolerância de {geo.BORDER_TOLERANCE_KM} km")
 
 
 if __name__ == "__main__":

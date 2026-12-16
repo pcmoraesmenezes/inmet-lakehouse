@@ -1,11 +1,11 @@
-from core.contracts import CAMADAS, carregar, problemas
-from core.transform import COLUNAS_MEDIDA
+from core.contracts import LAYERS, carregar, problemas
+from core.transform import MEASURE_COLUMNS
 
 MEDICOES = {"silver": "workspace.silver.measurement", "gold": "workspace.gold.fact_measurement_hourly"}
 
 
 def test_contratos_bem_formados():
-    erros = [erro for camada in CAMADAS for tabela, contrato in carregar(camada).items() for erro in problemas(tabela, contrato)]
+    erros = [erro for camada in LAYERS for tabela, contrato in carregar(camada).items() for erro in problemas(tabela, contrato)]
     assert erros == []
 
 
@@ -13,9 +13,9 @@ def test_medidas_da_prata_e_da_ouro_sao_as_do_etl_com_a_mesma_unidade():
     unidades = {}
     for camada, tabela in MEDICOES.items():
         colunas = {c["nome"]: c for c in carregar(camada)[tabela]["colunas"]}
-        assert [n for n in colunas if n in COLUNAS_MEDIDA] == COLUNAS_MEDIDA
-        assert all(colunas[n]["nulo"] and colunas[n].get("unidade") for n in COLUNAS_MEDIDA)
-        unidades[camada] = {n: colunas[n]["unidade"] for n in COLUNAS_MEDIDA}
+        assert [n for n in colunas if n in MEASURE_COLUMNS] == MEASURE_COLUMNS
+        assert all(colunas[n]["nulo"] and colunas[n].get("unidade") for n in MEASURE_COLUMNS)
+        unidades[camada] = {n: colunas[n]["unidade"] for n in MEASURE_COLUMNS}
     assert unidades["silver"] == unidades["gold"]
 
 

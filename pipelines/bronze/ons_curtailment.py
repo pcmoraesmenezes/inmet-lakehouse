@@ -4,12 +4,12 @@ import sys
 from functools import reduce
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[2] if "__file__" in globals() else Path.cwd().parents[1]
-sys.path.insert(0, str(RAIZ))
+ROOT = Path(__file__).resolve().parents[2] if "__file__" in globals() else Path.cwd().parents[1]
+sys.path.insert(0, str(ROOT))
 
 from pyspark.sql import SparkSession, functions as F
 
-from core.manifest import ultimos_por_url
+from core.manifest import latest_by_url
 
 RAW = Path("/Volumes/workspace/inmet/raw/ons_corte")
 TABELA = "workspace.bronze.ons_curtailment"
@@ -21,7 +21,7 @@ spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 def manifesto() -> list[dict]:
     linhas = (RAW / "manifest.jsonl").read_text(encoding="utf-8").splitlines()
-    return ultimos_por_url([json.loads(linha) for linha in linhas])
+    return latest_by_url([json.loads(linha) for linha in linhas])
 
 
 def como_texto(registro: dict):

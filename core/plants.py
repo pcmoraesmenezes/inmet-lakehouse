@@ -4,11 +4,11 @@ import pandas as pd
 from core import geo
 
 # ONS e ANEEL escrevem a versao do CEG de formas diferentes; o numero do meio e o que identifica a usina.
-NUCLEO = r"\.(\d{6})-"
+CEG_NUMBER_PATTERN = r"\.(\d{6})-"
 
 
 def nucleo(ceg: pd.Series) -> pd.Series:
-    return pd.to_numeric(ceg.str.extract(NUCLEO, expand=False), errors="coerce").astype("Int64")
+    return pd.to_numeric(ceg.str.extract(CEG_NUMBER_PATTERN, expand=False), errors="coerce").astype("Int64")
 
 
 def decimal(texto: pd.Series) -> pd.Series:
@@ -27,7 +27,7 @@ def cadastro(siga: pd.DataFrame, contornos: dict) -> pd.DataFrame:
     zerada = (usinas.lat == 0) | (usinas.lon == 0)
     usinas.loc[zerada, ["lat", "lon"]] = float("nan")
     usinas["has_coordinates"] = usinas.lat.notna() & usinas.lon.notna()
-    usinas["inside_state"] = [bool(tem and uf in contornos and geo.na_uf(lo, la, contornos[uf]))
+    usinas["inside_state"] = [bool(tem and uf in contornos and geo.is_in_state(lo, la, contornos[uf]))
                               for tem, uf, la, lo in zip(usinas.has_coordinates, usinas.siga_state, usinas.lat, usinas.lon)]
     return (usinas.sort_values("has_coordinates", ascending=False, kind="stable")
             .drop_duplicates("ceg_core").dropna(subset=["ceg_core"]))
@@ -52,7 +52,7 @@ def vinculos(geracao: pd.DataFrame, relacao: pd.DataFrame) -> pd.DataFrame:
     return todos
 
 
-def situacao_por_mes(geracao: pd.DataFrame, ligados: pd.DataFrame) -> pd.DataFrame:
+def status_by_month(geracao: pd.DataFrame, ligados: pd.DataFrame) -> pd.DataFrame:
     """Marca cada mês de geração com o quanto das usinas daquele mês tem local conhecido."""
     meses = geracao.copy()
     meses["unidade"] = meses.ceg.where(meses.ceg.notna(), meses.id_ons.str.strip().str.upper())
@@ -72,9 +72,9 @@ def situacao_por_mes(geracao: pd.DataFrame, ligados: pd.DataFrame) -> pd.DataFra
     return meses.drop(columns=["linha", "size", "sum"])
 
 
-def espalhamento_km(ligados: pd.DataFrame) -> pd.Series:
+def spread_km(ligados: pd.DataFrame) -> pd.Series:
     """Maior distância de uma usina ao centro do seu conjunto."""
     com_local = ligados[(ligados.origem == "conjunto") & ligados.has_coordinates.eq(True)]
     centro = com_local.groupby("unidade")[["lat", "lon"]].transform("mean")
-    distancias = [geo.distancia_km(la, lo, cla, clo) for la, lo, cla, clo in zip(com_local.lat, com_local.lon, centro.lat, centro.lon)]
+    distancias = [geo.distance_km(la, lo, cla, clo) for la, lo, cla, clo in zip(com_local.lat, com_local.lon, centro.lat, centro.lon)]
     return pd.Series(distancias, index=com_local.unidade).groupby(level=0).max()

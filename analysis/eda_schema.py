@@ -6,9 +6,9 @@ from collections import Counter, defaultdict
 from datetime import date
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parent.parent
-CSV_MG = RAIZ / "work" / "csv_mg"
-SAIDA = RAIZ / "work" / "eda_schema.json"
+ROOT = Path(__file__).resolve().parent.parent
+MG_CSV_DIR = ROOT / "work" / "csv_mg"
+SAIDA = ROOT / "work" / "eda_schema.json"
 NOME = re.compile(r"INMET_\w+_MG_(?P<cod>[A-Z]\d+)_.+_(?P<ini>\d\d-\d\d-\d{4})_A_(?P<fim>\d\d-\d\d-\d{4})\.CSV", re.I)
 DATA_ISO = re.compile(r"\d{4}-\d\d-\d\d")
 DATA_BARRA = re.compile(r"\d{4}/\d\d/\d\d")
@@ -163,17 +163,17 @@ def resumo(registros: list[dict]) -> None:
     for r in registros:
         por_cod[r["cod"]].append(r)
     for campo in ("alt", "lat", "lon"):
-        mudou = []
+        has_moved = []
         for cod, rs in por_cod.items():
             vs = [r[campo] for r in rs if r[campo] is not None]
             if len(set(vs)) > 1:
-                mudou.append((cod, max(vs) - min(vs)))
-        print(f"  {campo}: {len(mudou)} de {len(por_cod)} estacoes com mais de um valor; maior variacao {max((d for _, d in mudou), default=0):.5f}")
+                has_moved.append((cod, max(vs) - min(vs)))
+        print(f"  {campo}: {len(has_moved)} de {len(por_cod)} estacoes com mais de um valor; maior variacao {max((d for _, d in has_moved), default=0):.5f}")
 
 
 def main() -> None:
     registros = []
-    for pasta in sorted(CSV_MG.iterdir()):
+    for pasta in sorted(MG_CSV_DIR.iterdir()):
         for arq in sorted(pasta.glob("*")):
             registros.append(ler_arquivo(arq, int(pasta.name)))
     SAIDA.write_text(json.dumps(registros, ensure_ascii=False), encoding="utf-8")

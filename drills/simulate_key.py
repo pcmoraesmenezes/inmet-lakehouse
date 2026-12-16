@@ -8,7 +8,7 @@ import sys
 import pandas as pd
 
 from analysis.expected_gold import estacoes_em_mg
-from core.dimension import versionar
+from core.dimension import build_versions
 
 ESTACAO = "A502"
 ANO_NOVO = 2026
@@ -30,7 +30,7 @@ def chaves_trocadas(antes: pd.DataFrame, depois: pd.DataFrame, coluna: str) -> i
 def main() -> None:
     estacoes = estacoes_em_mg()
     estacoes = estacoes[estacoes.em_mg]
-    antes, depois = versionar(estacoes), versionar(com_versao_nova(estacoes))
+    antes, depois = build_versions(estacoes), build_versions(com_versao_nova(estacoes))
     for dim in (antes, depois):
         dim["posicao"] = range(1, len(dim) + 1)
     print(f"{ESTACAO} com versão em {ANO_NOVO}: dimensão de {len(antes)} para {len(depois)} linhas")

@@ -8,7 +8,7 @@ import math
 import sys
 from pathlib import Path
 
-from core.geo import distancia_ao_segmento
+from core.geo import distance_to_segment
 
 SAIDA = Path(__file__).resolve().parent.parent / "core" / "data" / "state_outlines.geojson"
 TOLERANCIA_GRAUS = 0.01
@@ -22,7 +22,7 @@ def douglas_peucker(pontos: list[list[float]], tolerancia: float) -> list[list[f
         ini, fim = pilha.pop()
         longe, indice = 0.0, None
         for i in range(ini + 1, fim):
-            d = distancia_ao_segmento(pontos[i], pontos[ini], pontos[fim])
+            d = distance_to_segment(pontos[i], pontos[ini], pontos[fim])
             if d > longe:
                 longe, indice = d, i
         if indice is not None and longe > tolerancia:

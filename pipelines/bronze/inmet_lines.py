@@ -5,8 +5,8 @@ import sys
 import time
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[2] if "__file__" in globals() else Path.cwd().parents[1]
-sys.path.insert(0, str(RAIZ))
+ROOT = Path(__file__).resolve().parents[2] if "__file__" in globals() else Path.cwd().parents[1]
+sys.path.insert(0, str(ROOT))
 
 from pyspark.sql import SparkSession, functions as F
 from pyspark.sql.types import StringType, StructField, StructType
@@ -17,7 +17,7 @@ from ingest import extract_zip
 RAW = "/Volumes/workspace/inmet/raw"
 CSV_DIR = f"{RAW}/zips/csv_br"
 TABELA = "workspace.bronze.inmet_lines"
-ANOS = None
+YEARS = None
 UF = None
 COLUNAS = [f"c{i:02d}" for i in range(20)]
 SCHEMA = StructType([StructField(c, StringType(), True) for c in COLUNAS])
@@ -54,7 +54,7 @@ def ler_ano(ano: int, sha256: str):
     )
 
 
-def carregar_ano(ano: int, sha256: str, tentativas: int = 5, espera: int = 10) -> None:
+def load_year(ano: int, sha256: str, tentativas: int = 5, espera: int = 10) -> None:
     # O FUSE do volume confirma a escrita antes de o arquivo estar no storage na nuvem: um CSV
     # recem-extraido pode dar FAILED_READ_FILE nos executores. Espera e le o ano de novo ate propagar.
     for tentativa in range(1, tentativas + 1):
@@ -99,8 +99,8 @@ def mostrar_cabecalhos(anos: list[int]) -> None:
 def rodar_ano(ano: int, registro: dict, gabarito: dict) -> bool:
     # A extracao pula arquivo de mesmo tamanho: sobra de um zip anterior passaria por atual.
     shutil.rmtree(f"{CSV_DIR}/{ano}", ignore_errors=True)
-    extract_zip.extrair_ano(Path(RAW), ano, registro, Path(CSV_DIR), UF)
-    carregar_ano(ano, registro["sha256"])
+    extract_zip.extract_year(Path(RAW), ano, registro, Path(CSV_DIR), UF)
+    load_year(ano, registro["sha256"])
     ok = conferir_ano(ano, gabarito)
     if ok:
         shutil.rmtree(f"{CSV_DIR}/{ano}")
@@ -109,9 +109,9 @@ def rodar_ano(ano: int, registro: dict, gabarito: dict) -> bool:
 
 def main() -> None:
     criar_tabela()
-    manifesto = extract_zip.ler_manifesto(Path(RAW))
+    manifesto = extract_zip.read_manifest(Path(RAW))
     gabarito = json.loads(expected_bronze_br.SAIDA.read_text(encoding="utf-8"))
-    anos = ANOS or sorted(manifesto)
+    anos = YEARS or sorted(manifesto)
     resultados = [rodar_ano(ano, manifesto[ano], gabarito) for ano in anos]
     mostrar_cabecalhos(anos)
     if not all(resultados):

@@ -4,23 +4,23 @@ import json
 import zipfile
 from pathlib import Path
 
-BLOCO = 1 << 20
+CHUNK = 1 << 20
 
 
 def sha256(caminho: Path) -> str:
     h = hashlib.sha256()
     with caminho.open("rb") as fh:
-        while bloco := fh.read(BLOCO):
+        while bloco := fh.read(CHUNK):
             h.update(bloco)
     return h.hexdigest()
 
 
-def ler_manifesto(raw: Path) -> dict[int, dict]:
+def read_manifest(raw: Path) -> dict[int, dict]:
     registros = (json.loads(l) for l in (raw / "manifest.jsonl").read_text(encoding="utf-8").splitlines())
     return {r["ano"]: r for r in registros}
 
 
-def extrair_ano(raw: Path, ano: int, registro: dict, destino: Path, uf: str | None = None) -> int:
+def extract_year(raw: Path, ano: int, registro: dict, destino: Path, uf: str | None = None) -> int:
     zip_path = raw / registro["arquivo"]
     obtido = sha256(zip_path)
     if obtido != registro["sha256"]:

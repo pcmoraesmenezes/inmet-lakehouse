@@ -3,8 +3,8 @@ import json
 import sys
 from pathlib import Path
 
-RAIZ = Path(__file__).resolve().parents[2] if "__file__" in globals() else Path.cwd().parents[1]
-sys.path.insert(0, str(RAIZ))
+ROOT = Path(__file__).resolve().parents[2] if "__file__" in globals() else Path.cwd().parents[1]
+sys.path.insert(0, str(ROOT))
 
 import pandas as pd
 from pyspark.sql import SparkSession, functions as F
@@ -50,7 +50,7 @@ def gravar(ligados: pd.DataFrame) -> None:
 
 def main() -> None:
     geracao = geracao_por_mes()
-    cadastro = plants.cadastro(spark.table(SIGA).toPandas(), geo.carregar_contornos())
+    cadastro = plants.cadastro(spark.table(SIGA).toPandas(), geo.load_outlines())
     ligados = plants.vinculos(geracao, relacao()).merge(cadastro, on="ceg_core", how="left")
     for coluna in ("has_coordinates", "inside_state"):
         ligados[coluna] = ligados[coluna].eq(True)
@@ -62,13 +62,13 @@ def main() -> None:
     fora = distintas[distintas.has_coordinates & ~distintas.inside_state]
     print(fora[["siga_name", "siga_state", "lat", "lon"]].head(15).to_string(index=False))
 
-    meses = plants.situacao_por_mes(geracao, ligados)
+    meses = plants.status_by_month(geracao, ligados)
     energia = meses.groupby(["tipo", "situacao"]).mwh.sum() / 1e6
     quadro = pd.DataFrame({"twh": energia.round(1), "do_tipo_pct": (100 * energia / energia.groupby(level=0).transform("sum")).round(1)})
     print("\nenergia por situação da ligação:")
     print(quadro.to_string())
     print("\nmaior distância ao centro do conjunto, em km:")
-    print(plants.espalhamento_km(ligados).describe(percentiles=[0.5, 0.9, 0.99]).round(1).to_string())
+    print(plants.spread_km(ligados).describe(percentiles=[0.5, 0.9, 0.99]).round(1).to_string())
 
 
 if __name__ == "__main__":

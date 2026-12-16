@@ -4,12 +4,12 @@ import time
 from datetime import datetime
 
 from warehouse.connection import abrir
-from core.source_files import CSV_MG
-from warehouse.run import carregar_ano
+from core.source_files import MG_CSV_DIR
+from warehouse.run import load_year
 
 
-def proximo_ano(ctl) -> int | None:
-    anos = sorted(int(p.name) for p in CSV_MG.iterdir() if p.is_dir())
+def next_year(ctl) -> int | None:
+    anos = sorted(int(p.name) for p in MG_CSV_DIR.iterdir() if p.is_dir())
     concluidos = {a for (a,) in ctl.execute("SELECT ano FROM dw.entrega WHERE concluida_em IS NOT NULL")}
     return next((a for a in anos if a not in concluidos), None)
 
@@ -17,14 +17,14 @@ def proximo_ano(ctl) -> int | None:
 def main() -> int:
     agora = datetime.now().astimezone().isoformat(timespec="seconds")
     with abrir() as dw, abrir(autocommit=True) as ctl:
-        ano = proximo_ano(ctl)
+        ano = next_year(ctl)
         if ano is None:
             print(f"{agora} nada a entregar")
             return 0
         ctl.execute("INSERT INTO dw.entrega (ano) VALUES (%s) ON CONFLICT (ano) DO NOTHING", (ano,))
         inicio = time.perf_counter()
         try:
-            arquivos, total = carregar_ano(dw, ctl, ano)
+            arquivos, total = load_year(dw, ctl, ano)
         except Exception as erro:
             print(f"{agora} entrega de {ano} falhou, tenta de novo no proximo tick: {type(erro).__name__}: {erro}")
             return 1

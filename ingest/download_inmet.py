@@ -7,9 +7,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 RAW = Path("/Volumes/workspace/inmet/raw")
-MANIFESTO = RAW / "manifest.jsonl"
+MANIFEST = RAW / "manifest.jsonl"
 URL = "https://portal.inmet.gov.br/uploads/dadoshistoricos/{ano}.zip"
-BLOCO = 1 << 20
+CHUNK = 1 << 20
 
 
 def transferir(url: str, destino: Path) -> dict:
@@ -19,7 +19,7 @@ def transferir(url: str, destino: Path) -> dict:
     with urllib.request.urlopen(pedido, timeout=120) as resp, destino.open("wb") as saida:
         esperado = int(resp.headers["Content-Length"])
         ultima_mod = resp.headers.get("Last-Modified")
-        while bloco := resp.read(BLOCO):
+        while bloco := resp.read(CHUNK):
             sha.update(bloco)
             saida.write(bloco)
     tamanho = destino.stat().st_size
@@ -47,7 +47,7 @@ def main(anos: list[int]) -> None:
     RAW.mkdir(exist_ok=True)
     for ano in anos:
         registro = baixar(ano)
-        registrar(MANIFESTO, registro)
+        registrar(MANIFEST, registro)
         print(f"{ano}: {registro['bytes']} bytes, sha256 {registro['sha256'][:16]}, Last-Modified {registro['last_modified']}")
 
 
