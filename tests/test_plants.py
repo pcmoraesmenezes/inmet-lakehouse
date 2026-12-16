@@ -26,9 +26,9 @@ def test_nucleo_ignora_o_formato_da_versao():
 
 
 def test_coordenada_zerada_nao_vale_e_a_valida_cai_no_estado():
-    usinas = cadastro(CADASTRO, geo.carregar_contornos()).set_index("nucleo_ceg")
-    assert (usinas.tem_coordenada[8], usinas.dentro_da_uf[8]) == (True, True)
-    assert usinas.tem_coordenada[9] == False  # noqa: E712
+    usinas = cadastro(CADASTRO, geo.carregar_contornos()).set_index("ceg_core")
+    assert (usinas.has_coordinates[8], usinas.inside_state[8]) == (True, True)
+    assert usinas.has_coordinates[9] == False  # noqa: E712
     assert pd.isna(usinas.lat[9])
 
 
@@ -37,7 +37,7 @@ def meses(*linhas):
 
 
 def ligar(geracao, rel):
-    return vinculos(geracao, rel).merge(cadastro(CADASTRO, geo.carregar_contornos()), on="nucleo_ceg", how="left")
+    return vinculos(geracao, rel).merge(cadastro(CADASTRO, geo.carregar_contornos()), on="ceg_core", how="left")
 
 
 def test_conjunto_so_conta_quem_estava_vigente_no_mes():

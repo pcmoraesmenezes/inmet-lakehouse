@@ -17,11 +17,11 @@ from core.transform import COLUNAS_MEDIDA
 def origem_da_ouro(fora: list[tuple[str, int]]) -> str:
     # Mesma ordem da prata: anula a radiação acima do limite e só então descarta a linha sem nenhuma medida.
     # A ouro tira ainda a estação-ano fora da UF (docs/adr/001).
-    limite = carregar("prata")["workspace.inmet.silver_medicao"]["regras"]["radiacao_max_kjm2"]
-    colunas = [f"CASE WHEN {c} <= {limite} THEN {c} END AS {c}" if c == "radiacao_kjm2" else c for c in COLUNAS_MEDIDA]
+    limite = carregar("prata")["workspace.silver.measurement"]["regras"]["radiacao_max_kjm2"]
+    colunas = [f"CASE WHEN {c} <= {limite} THEN {c} END AS {c}" if c == "radiation_kj_m2" else c for c in COLUNAS_MEDIDA]
     excluir = ", ".join(f"('{cod}', {ano})" for cod, ano in fora)
-    return (f"(SELECT * FROM (SELECT cod, data_hora_utc, {', '.join(colunas)} FROM dw.medicao"
-            f" WHERE (cod, EXTRACT(YEAR FROM data_hora_utc)::int) NOT IN ({excluir})) t"
+    return (f"(SELECT * FROM (SELECT cod, observed_at_utc, {', '.join(colunas)} FROM dw.medicao"
+            f" WHERE (cod, EXTRACT(YEAR FROM observed_at_utc)::int) NOT IN ({excluir})) t"
             f" WHERE num_nonnulls({', '.join(COLUNAS_MEDIDA)}) > 0) m"
             " JOIN dw.estacao e ON e.cod = m.cod")
 

@@ -14,7 +14,7 @@ from pyspark.sql import SparkSession
 from benchmarks.queries import ler_suite, montar
 from benchmarks.measure import medir_consulta
 
-FATO = "workspace.inmet.gold_fato_medicao_hora"
+FATO = "workspace.gold.fact_measurement_hourly"
 ESCOPOS = ("MG", "BR")
 ANO = 2024
 

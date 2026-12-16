@@ -10,7 +10,7 @@ from pyspark.sql import SparkSession, functions as F
 
 from analysis import figures
 
-TABELA = "workspace.inmet.bronze_csv"
+TABELA = "workspace.bronze.inmet_lines"
 SAIDA = Path("/Volumes/workspace/inmet/raw/analise")
 LINHA_DE_DADO = F.col("c00").rlike(r"^\d{4}[-/]\d{2}[-/]\d{2}$")
 HORA_UTC = F.regexp_extract("c01", r"(\d{2})", 1).cast("int")
@@ -23,14 +23,14 @@ def numero(coluna: str) -> str:
 
 
 def dados() -> "pyspark.sql.DataFrame":
-    return spark.table(TABELA).filter(LINHA_DE_DADO)
+    return spark.table(TABELA).filter((F.col("uf") == "MG") & LINHA_DE_DADO)
 
 
 def estacoes() -> pd.DataFrame:
     def do_cabecalho(prefixo: str, nome: str):
         return F.max(F.when(F.col("c00").startswith(prefixo), F.col("c01"))).alias(nome)
 
-    df = (spark.table(TABELA).filter(~LINHA_DE_DADO).groupBy("arquivo", "ano")
+    df = (spark.table(TABELA).filter((F.col("uf") == "MG") & ~LINHA_DE_DADO).groupBy("arquivo", "ano")
           .agg(do_cabecalho("LATITUDE", "lat"), do_cabecalho("LONGITUDE", "lon"), do_cabecalho("ALTITUDE", "alt"))
           .toPandas())
     for coluna in ("lat", "lon", "alt"):
@@ -88,7 +88,7 @@ def temperatura(est: pd.DataFrame) -> pd.DataFrame:
 
 
 def ficha(est: pd.DataFrame) -> None:
-    total = spark.table(TABELA).count()
+    total = spark.table(TABELA).filter(F.col("uf") == "MG").count()
     print(f"bronze: {figures.milhar(total)} linhas, {est.arquivo.nunique()} arquivos de estação e ano, "
           f"{est.cod.nunique()} estações, {int(est.ano.min())} a {int(est.ano.max())}")
 

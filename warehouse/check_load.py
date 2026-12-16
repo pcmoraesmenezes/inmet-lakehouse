@@ -30,7 +30,7 @@ def do_banco(cur: psycopg.Cursor, ano: int) -> tuple[int, int, list[int], list[f
     agregados = ", ".join(f"count({c}), coalesce(sum({c}::double precision), 0)" for c in COLUNAS_MEDIDA)
     cur.execute(
         f"SELECT count(*), count(DISTINCT cod), {agregados} FROM dw.medicao "
-        "WHERE EXTRACT(year FROM data_hora_utc) = %s", (ano,))
+        "WHERE EXTRACT(year FROM observed_at_utc) = %s", (ano,))
     linha = cur.fetchone()
     return linha[0], linha[1], list(linha[2::2]), list(linha[3::2])
 

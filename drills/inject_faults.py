@@ -19,7 +19,7 @@ from core import intake
 from drills import faults
 from ingest import extract_zip
 
-SCHEMA = "workspace.inmet_falhas"
+SCHEMA = "workspace.drill_faults"
 VOLUME = Path("/Volumes/workspace/inmet/raw")
 RAW_TESTE = VOLUME / "falhas"
 ANO = 2024
@@ -34,11 +34,11 @@ spec.loader.exec_module(incremental)
 def etapas_de_teste(rotulo: str) -> tuple:
     bronze, prata, ouro = incremental.etapas()
     bronze.RAW, bronze.CSV_DIR, bronze.TABELA = str(RAW_TESTE), f"{RAW_TESTE}/csv_{rotulo}", f"{SCHEMA}.bronze"
-    prata.BRONZE, prata.ESTACAO = bronze.TABELA, f"{SCHEMA}.estacao_ano"
-    prata.MEDICAO, prata.QUARENTENA = f"{SCHEMA}.medicao", f"{SCHEMA}.quarentena"
+    prata.BRONZE, prata.ESTACAO = bronze.TABELA, f"{SCHEMA}.station_year"
+    prata.MEDICAO, prata.QUARENTENA = f"{SCHEMA}.measurement", f"{SCHEMA}.quarantine"
     ouro.ESTACAO_ANO, ouro.MEDICAO = prata.ESTACAO, prata.MEDICAO
-    ouro.DIM_ESTACAO, ouro.DIM_DATA = f"{SCHEMA}.dim_estacao", f"{SCHEMA}.dim_data"
-    ouro.DIM_HORA, ouro.FATO = f"{SCHEMA}.dim_hora", f"{SCHEMA}.fato"
+    ouro.DIM_ESTACAO, ouro.DIM_DATA = f"{SCHEMA}.dim_station", f"{SCHEMA}.dim_date"
+    ouro.DIM_HORA, ouro.FATO = f"{SCHEMA}.dim_hour", f"{SCHEMA}.fact"
     return bronze, prata, ouro
 
 
@@ -60,9 +60,9 @@ def entregar(arquivos: dict[str, bytes], rotulo: str) -> None:
 
 
 def na_ouro():
-    return spark.sql(f"SELECT count(*) AS linhas, round(sum(temp_ar_c), 1) AS temperatura, "
-                     f"round(sum(vento_vel_ms), 1) AS vento, max(temp_ar_c) AS maxima, "
-                     f"(SELECT round(sum(alt), 2) FROM {SCHEMA}.dim_estacao) AS altitude FROM {SCHEMA}.fato").first()
+    return spark.sql(f"SELECT count(*) AS linhas, round(sum(air_temp_c), 1) AS temperatura, "
+                     f"round(sum(wind_speed_ms), 1) AS vento, max(air_temp_c) AS maxima, "
+                     f"(SELECT round(sum(alt), 2) FROM {SCHEMA}.dim_station) AS altitude FROM {SCHEMA}.fact").first()
 
 
 def main() -> None:
@@ -81,9 +81,9 @@ def main() -> None:
         except intake.EntradaRecusada as e:
             como = f"ano recusado: {e}"
         else:
-            motivos = spark.sql(f"SELECT motivos FROM {SCHEMA}.quarentena").collect()
-            if motivos:
-                como = f"quarentena: {sorted({m.motivos for m in motivos})}"
+            reasons = spark.sql(f"SELECT reasons FROM {SCHEMA}.quarantine").collect()
+            if reasons:
+                como = f"quarentena: {sorted({m.reasons for m in reasons})}"
         agora = na_ouro()
         if nome == "valor_fora_de_faixa":
             limpa = agora.linhas == base.linhas - 1 and agora.maxima <= 60

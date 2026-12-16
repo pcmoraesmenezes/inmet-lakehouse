@@ -20,7 +20,7 @@ def estacoes_em_mg() -> pd.DataFrame:
             lat, lon = decimal(lat), decimal(lon)
             em_mg = lat is not None and lon is not None and geo.dentro(lon, lat, aneis)
             linhas.append(dict(cod=nome["cod"], ano=int(pasta.name), nome=nome["nome"], uf=uf, regiao=regiao, lat=lat,
-                               lon=lon, alt=decimal(alt), data_fundacao=None, em_mg=em_mg, arquivo=arq))
+                               lon=lon, alt=decimal(alt), founded_on=None, em_mg=em_mg, arquivo=arq))
     return pd.DataFrame(linhas)
 
 
@@ -29,7 +29,7 @@ def linhas_da_prata(arquivo) -> int:
                      keep_default_na=False, usecols=range(2, 19))
     df.columns = COLUNAS_MEDIDA
     numeros = df.mask(df.isin(["", "-9999"])).apply(lambda s: pd.to_numeric(s.str.replace(",", "."), errors="coerce"))
-    numeros.loc[numeros["radiacao_kjm2"] > LIMITE_RADIACAO_KJM2, "radiacao_kjm2"] = np.nan
+    numeros.loc[numeros["radiation_kj_m2"] > LIMITE_RADIACAO_KJM2, "radiation_kj_m2"] = np.nan
     return int(numeros.notna().any(axis=1).sum())
 
 
@@ -37,7 +37,7 @@ def main() -> None:
     est = estacoes_em_mg()
     dim = dimension.versionar(est[est.em_mg])
     versoes = dim.groupby("cod").size()
-    print(f"gold_dim_estacao: {len(dim)} linhas, {dim.cod.nunique()} estacoes, {int((versoes > 1).sum())} com mais de uma versao "
+    print(f"dim_station: {len(dim)} linhas, {dim.cod.nunique()} estacoes, {int((versoes > 1).sum())} com mais de uma versao "
           f"(limites {dimension.LIMITE_POSICAO_M} m e {dimension.LIMITE_ALTITUDE_M} m)")
     por_ano = est[est.em_mg].groupby("ano").arquivo.apply(lambda arqs: sum(linhas_da_prata(a) for a in arqs))
     print("fato esperado por ano:", {int(a): int(n) for a, n in por_ano.items()}, "| total:", int(por_ano.sum()))

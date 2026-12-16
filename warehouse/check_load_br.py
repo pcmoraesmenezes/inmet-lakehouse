@@ -30,7 +30,7 @@ def main() -> None:
                 continue
             cur.execute(
                 "SELECT count(*), count(*) FILTER (WHERE e.uf = 'MG') FROM dw.medicao m JOIN dw.estacao e USING (cod) "
-                "WHERE m.data_hora_utc >= make_date(%s, 1, 1) AND m.data_hora_utc < make_date(%s + 1, 1, 1)",
+                "WHERE m.observed_at_utc >= make_date(%s, 1, 1) AND m.observed_at_utc < make_date(%s + 1, 1, 1)",
                 (ano, ano))
             no_banco, mg_no_banco = cur.fetchone()
             ok = (no_banco, mg_no_banco) == (linhas, linhas_mg)

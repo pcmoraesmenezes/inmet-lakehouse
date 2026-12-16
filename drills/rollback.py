@@ -17,8 +17,8 @@ from core.monthly_report import impressao, montar_csv, sql_do_mes
 
 ANO = 2024
 LIMITE_S = 300
-FATO = "workspace.inmet.gold_fato_medicao_hora"
-DIM_ESTACAO = "workspace.inmet.gold_dim_estacao"
+FATO = "workspace.gold.fact_measurement_hourly"
+DIM_ESTACAO = "workspace.gold.dim_station"
 
 spark = SparkSession.builder.getOrCreate()
 spark.conf.set("spark.sql.session.timeZone", "UTC")
@@ -26,7 +26,7 @@ spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 def tabela_inteira() -> dict[int, str]:
     registros = spark.sql(f"SELECT d.cod, f.ano, count(*), {SOMAS['lakehouse']} FROM {FATO} f "
-                          f"JOIN {DIM_ESTACAO} d USING (estacao_sk) GROUP BY d.cod, f.ano").collect()
+                          f"JOIN {DIM_ESTACAO} d USING (station_sk) GROUP BY d.cod, f.ano").collect()
     return resumo([tuple(r) for r in registros])
 
 
@@ -36,7 +36,7 @@ def relatorio() -> list[str]:
 
 
 def republicar_com_erro() -> None:
-    errado = spark.table(FATO).filter(F.col("ano") == ANO).withColumn("vento_vel_ms", F.col("vento_vel_ms") * 3.6)
+    errado = spark.table(FATO).filter(F.col("ano") == ANO).withColumn("wind_speed_ms", F.col("wind_speed_ms") * 3.6)
     errado.write.format("delta").mode("overwrite").option("replaceWhere", f"ano = {ANO}").saveAsTable(FATO)
 
 

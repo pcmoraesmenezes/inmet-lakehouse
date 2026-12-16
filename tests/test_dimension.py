@@ -12,20 +12,20 @@ A502 = [(2016, -21.2289, 1155.0), (2017, -21.2286, 1160.0), (2019, -21.2289, 116
 
 def estacoes(linhas):
     return pd.DataFrame([dict(cod="A502", nome="BARBACENA", uf="MG", regiao="SE", lat=lat, lon=-43.7669, alt=alt,
-                              data_fundacao=date(2002, 12, 5), ano=ano) for ano, lat, alt in linhas])
+                              founded_on=date(2002, 12, 5), ano=ano) for ano, lat, alt in linhas])
 
 
 def test_versao_nova_so_quando_posicao_ou_altitude_passam_do_limite():
     dimensao = versionar(estacoes(A502))
-    assert list(zip(dimensao.ano_inicio, dimensao.ano_fim)) == [(2016, 2019), (2021, 2021)]
-    assert list(dimensao.estacao_sk) == [15022016, 15022021]
+    assert list(zip(dimensao.first_year, dimensao.last_year)) == [(2016, 2019), (2021, 2021)]
+    assert list(dimensao.station_sk) == [15022016, 15022021]
     assert list(dimensao.atual) == [False, True]
 
 
 def test_versao_nova_no_fim_nao_renumera_as_antigas():
     antes = versionar(estacoes(A502))
     depois = versionar(estacoes(A502 + [(2026, -21.2269, 1230.0)]))
-    assert list(depois.estacao_sk[:2]) == list(antes.estacao_sk)
+    assert list(depois.station_sk[:2]) == list(antes.station_sk)
     assert len(depois) == 3
 
 

@@ -37,8 +37,8 @@ def troca_de_tipo_com_leitor(ctl: psycopg.Connection) -> None:
 
     fio = threading.Thread(target=leitor)
     fio.start()
-    medir("ALTER COLUMN pressao_mb TYPE double precision (reescreve a tabela)", ctl,
-          f"ALTER TABLE {COPIA} ALTER COLUMN pressao_mb TYPE double precision")
+    medir("ALTER COLUMN pressure_mb TYPE double precision (reescreve a tabela)", ctl,
+          f"ALTER TABLE {COPIA} ALTER COLUMN pressure_mb TYPE double precision")
     fio.join()
     print(f"  consulta de 1 estacao feita 1 s depois do inicio do ALTER esperou {espera[0]:.2f} s")
 

@@ -1,6 +1,6 @@
 camada: prata
 tabelas:
-  workspace.inmet.silver_estacao_ano:
+  workspace.silver.station_year:
     descricao: Metadados de cada estação em cada ano, tirados do cabeçalho do arquivo.
     grao: uma linha por arquivo (estação e ano)
     chave: [cod, ano]
@@ -13,14 +13,14 @@ tabelas:
       - {nome: lat, tipo: double, nulo: true, unidade: "graus"}
       - {nome: lon, tipo: double, nulo: true, unidade: "graus"}
       - {nome: alt, tipo: double, nulo: true, unidade: "m"}
-      - {nome: data_fundacao, tipo: date, nulo: false}
-      - {nome: em_uf, tipo: boolean, nulo: false}
+      - {nome: founded_on, tipo: date, nulo: false}
+      - {nome: in_state, tipo: boolean, nulo: false}
       - {nome: ano, tipo: int, nulo: false}
       - {nome: arquivo, tipo: string, nulo: false}
-  workspace.inmet.silver_medicao:
+  workspace.silver.measurement:
     descricao: Medições horárias tipadas, com hora em UTC, sem as linhas que não trazem nenhuma medida.
     grao: uma linha por estação e hora
-    chave: [cod, data_hora_utc]
+    chave: [cod, observed_at_utc]
     particao: ano
     frescor: anos_do_manifesto
     regras:
@@ -29,70 +29,70 @@ tabelas:
       radiacao_max_kjm2: 5000
     colunas:
       - {nome: cod, tipo: string, nulo: false}
-      - {nome: data_hora_utc, tipo: timestamp, nulo: false}
+      - {nome: observed_at_utc, tipo: timestamp, nulo: false}
       - {nome: precip_mm, tipo: double, nulo: true, unidade: "mm"}
-      - {nome: pressao_mb, tipo: double, nulo: true, unidade: "mB"}
-      - {nome: pressao_max_mb, tipo: double, nulo: true, unidade: "mB"}
-      - {nome: pressao_min_mb, tipo: double, nulo: true, unidade: "mB"}
-      - {nome: radiacao_kjm2, tipo: double, nulo: true, unidade: "kJ/m2"}
-      - {nome: temp_ar_c, tipo: double, nulo: true, unidade: "°C"}
-      - {nome: temp_orvalho_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: pressure_mb, tipo: double, nulo: true, unidade: "mB"}
+      - {nome: pressure_max_mb, tipo: double, nulo: true, unidade: "mB"}
+      - {nome: pressure_min_mb, tipo: double, nulo: true, unidade: "mB"}
+      - {nome: radiation_kj_m2, tipo: double, nulo: true, unidade: "kJ/m2"}
+      - {nome: air_temp_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: dew_point_c, tipo: double, nulo: true, unidade: "°C"}
       - {nome: temp_max_c, tipo: double, nulo: true, unidade: "°C"}
       - {nome: temp_min_c, tipo: double, nulo: true, unidade: "°C"}
-      - {nome: temp_orvalho_max_c, tipo: double, nulo: true, unidade: "°C"}
-      - {nome: temp_orvalho_min_c, tipo: double, nulo: true, unidade: "°C"}
-      - {nome: umid_max_pct, tipo: double, nulo: true, unidade: "%"}
-      - {nome: umid_min_pct, tipo: double, nulo: true, unidade: "%"}
-      - {nome: umid_pct, tipo: double, nulo: true, unidade: "%"}
-      - {nome: vento_dir_gr, tipo: double, nulo: true, unidade: "graus"}
-      - {nome: vento_rajada_ms, tipo: double, nulo: true, unidade: "m/s"}
-      - {nome: vento_vel_ms, tipo: double, nulo: true, unidade: "m/s"}
+      - {nome: dew_point_max_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: dew_point_min_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: humidity_max_pct, tipo: double, nulo: true, unidade: "%"}
+      - {nome: humidity_min_pct, tipo: double, nulo: true, unidade: "%"}
+      - {nome: humidity_pct, tipo: double, nulo: true, unidade: "%"}
+      - {nome: wind_direction_deg, tipo: double, nulo: true, unidade: "graus"}
+      - {nome: wind_gust_ms, tipo: double, nulo: true, unidade: "m/s"}
+      - {nome: wind_speed_ms, tipo: double, nulo: true, unidade: "m/s"}
       - {nome: arquivo, tipo: string, nulo: false}
       - {nome: ano, tipo: int, nulo: false}
-  workspace.inmet.silver_quarentena:
-    descricao: Linhas que descumprem alguma regra e ficam fora da silver_medicao, com o nome das regras.
+  workspace.silver.quarantine:
+    descricao: Linhas que descumprem alguma regra e ficam fora da measurement, com o nome das regras.
     grao: uma linha por linha reprovada
     particao: ano
     colunas:
       - {nome: cod, tipo: string, nulo: true}
-      - {nome: data_hora_utc, tipo: timestamp, nulo: false}
+      - {nome: observed_at_utc, tipo: timestamp, nulo: false}
       - {nome: precip_mm, tipo: double, nulo: true, unidade: "mm"}
-      - {nome: pressao_mb, tipo: double, nulo: true, unidade: "mB"}
-      - {nome: pressao_max_mb, tipo: double, nulo: true, unidade: "mB"}
-      - {nome: pressao_min_mb, tipo: double, nulo: true, unidade: "mB"}
-      - {nome: radiacao_kjm2, tipo: double, nulo: true, unidade: "kJ/m2"}
-      - {nome: temp_ar_c, tipo: double, nulo: true, unidade: "°C"}
-      - {nome: temp_orvalho_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: pressure_mb, tipo: double, nulo: true, unidade: "mB"}
+      - {nome: pressure_max_mb, tipo: double, nulo: true, unidade: "mB"}
+      - {nome: pressure_min_mb, tipo: double, nulo: true, unidade: "mB"}
+      - {nome: radiation_kj_m2, tipo: double, nulo: true, unidade: "kJ/m2"}
+      - {nome: air_temp_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: dew_point_c, tipo: double, nulo: true, unidade: "°C"}
       - {nome: temp_max_c, tipo: double, nulo: true, unidade: "°C"}
       - {nome: temp_min_c, tipo: double, nulo: true, unidade: "°C"}
-      - {nome: temp_orvalho_max_c, tipo: double, nulo: true, unidade: "°C"}
-      - {nome: temp_orvalho_min_c, tipo: double, nulo: true, unidade: "°C"}
-      - {nome: umid_max_pct, tipo: double, nulo: true, unidade: "%"}
-      - {nome: umid_min_pct, tipo: double, nulo: true, unidade: "%"}
-      - {nome: umid_pct, tipo: double, nulo: true, unidade: "%"}
-      - {nome: vento_dir_gr, tipo: double, nulo: true, unidade: "graus"}
-      - {nome: vento_rajada_ms, tipo: double, nulo: true, unidade: "m/s"}
-      - {nome: vento_vel_ms, tipo: double, nulo: true, unidade: "m/s"}
+      - {nome: dew_point_max_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: dew_point_min_c, tipo: double, nulo: true, unidade: "°C"}
+      - {nome: humidity_max_pct, tipo: double, nulo: true, unidade: "%"}
+      - {nome: humidity_min_pct, tipo: double, nulo: true, unidade: "%"}
+      - {nome: humidity_pct, tipo: double, nulo: true, unidade: "%"}
+      - {nome: wind_direction_deg, tipo: double, nulo: true, unidade: "graus"}
+      - {nome: wind_gust_ms, tipo: double, nulo: true, unidade: "m/s"}
+      - {nome: wind_speed_ms, tipo: double, nulo: true, unidade: "m/s"}
       - {nome: arquivo, tipo: string, nulo: false}
       - {nome: ano, tipo: int, nulo: false}
-      - {nome: motivos, tipo: string, nulo: false}
-  workspace.inmet.silver_ons_geracao:
+      - {nome: reasons, tipo: string, nulo: false}
+  workspace.silver.ons_generation:
     descricao: Geração por usina e hora publicada pelo ONS, no horário de Brasília.
     grao: uma linha por usina e hora
     particao: ano
     colunas:
-      - {nome: data_hora_local, tipo: timestamp, nulo: false}
+      - {nome: observed_at_local, tipo: timestamp, nulo: false}
       - {nome: id_subsistema, tipo: string, nulo: true}
       - {nome: uf, tipo: string, nulo: true}
-      - {nome: modalidade, tipo: string, nulo: true}
+      - {nome: dispatch_mode, tipo: string, nulo: true}
       - {nome: tipo, tipo: string, nulo: true}
-      - {nome: combustivel, tipo: string, nulo: true}
+      - {nome: fuel, tipo: string, nulo: true}
       - {nome: usina, tipo: string, nulo: true}
       - {nome: id_ons, tipo: string, nulo: true}
       - {nome: ceg, tipo: string, nulo: true}
-      - {nome: geracao_mwmed, tipo: double, nulo: true, unidade: MWmed}
+      - {nome: generation_mw_avg, tipo: double, nulo: true, unidade: MWmed}
       - {nome: ano, tipo: int, nulo: false}
-  workspace.inmet.silver_ons_estacao:
+  workspace.silver.ons_nearest_station:
     descricao: Estação do INMET mais próxima de cada unidade de geração em cada ano, quando há uma com dado dentro do limite.
     grao: uma linha por unidade e ano
     chave: [unidade, ano]
@@ -102,20 +102,20 @@ tabelas:
       - {nome: ano, tipo: int, nulo: false}
       - {nome: estacao, tipo: string, nulo: true}
       - {nome: km, tipo: double, nulo: true, unidade: km}
-  workspace.inmet.silver_ons_usina_local:
+  workspace.silver.ons_plant_location:
     descricao: Usinas por trás de cada unidade de geração eólica e solar, com a vigência no conjunto e o local no SIGA.
     grao: uma linha por unidade de geração, usina e período de vigência
     colunas:
       - {nome: unidade, tipo: string, nulo: false}
       - {nome: origem, tipo: string, nulo: false}
       - {nome: ceg, tipo: string, nulo: true}
-      - {nome: nucleo_ceg, tipo: bigint, nulo: true}
+      - {nome: ceg_core, tipo: bigint, nulo: true}
       - {nome: inicio, tipo: date, nulo: true}
       - {nome: fim, tipo: date, nulo: true}
-      - {nome: nome_siga, tipo: string, nulo: true}
-      - {nome: uf_siga, tipo: string, nulo: true}
+      - {nome: siga_name, tipo: string, nulo: true}
+      - {nome: siga_state, tipo: string, nulo: true}
       - {nome: lat, tipo: double, nulo: true}
       - {nome: lon, tipo: double, nulo: true}
-      - {nome: potencia_kw, tipo: double, nulo: true}
-      - {nome: tem_coordenada, tipo: boolean, nulo: false}
-      - {nome: dentro_da_uf, tipo: boolean, nulo: false}
+      - {nome: capacity_kw, tipo: double, nulo: true}
+      - {nome: has_coordinates, tipo: boolean, nulo: false}
+      - {nome: inside_state, tipo: boolean, nulo: false}

@@ -10,7 +10,7 @@ from sklearn.ensemble import HistGradientBoostingRegressor
 
 from core.forecast import erro_medio
 
-ATRIBUTOS = "workspace.inmet.gold_ons_atributos"
+ATRIBUTOS = "workspace.gold.forecast_features"
 ANOS_DE_TREINO = (2022, 2023)
 ANO_DE_TESTE = 2024
 LINHAS_DE_TREINO = 1_000_000

@@ -11,8 +11,8 @@ from pyspark.sql import SparkSession, functions as F
 from core.source_csv import coluna_delta, formato
 
 RAW = Path("/Volumes/workspace/inmet/raw")
-TABELA = "workspace.inmet.bronze_siga"
-GERACAO = "workspace.inmet.silver_ons_geracao"
+TABELA = "workspace.bronze.siga_plants"
+GERACAO = "workspace.silver.ons_generation"
 NUCLEO_DO_CEG = r"\.(\d{6})-"
 
 spark = SparkSession.builder.getOrCreate()

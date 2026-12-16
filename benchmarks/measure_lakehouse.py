@@ -4,10 +4,10 @@ import time
 
 from pyspark.sql import SparkSession, functions as F
 
-FATO = "workspace.inmet.gold_fato_medicao_hora"
-DIM_ESTACAO = "workspace.inmet.gold_dim_estacao"
-MEDICAO = "workspace.inmet.silver_medicao"
-COPIA = "workspace.inmet.gold_fato_teste"
+FATO = "workspace.gold.fact_measurement_hourly"
+DIM_ESTACAO = "workspace.gold.dim_station"
+MEDICAO = "workspace.silver.measurement"
+COPIA = "workspace.ops.fact_scratch_copy"
 ANO, ESTACAO, DIA = 2025, "A502", "2025-03-15"
 REPETICOES = 3
 ESPERA_LEITOR_S = 1.0
@@ -38,10 +38,10 @@ def tamanho(tabela: str) -> str:
     return f"{d.sizeInBytes / 1024 ** 2:.0f} MB em {d.numFiles} arquivos"
 
 
-def consulta_do_dia(tabela: str, estacao_sk: int | None = None) -> list[float]:
-    filtro = f"data_hora_utc >= '{DIA}' AND data_hora_utc < date_add('{DIA}', 1)"
-    if estacao_sk is not None:
-        filtro += f" AND estacao_sk = {estacao_sk}"
+def consulta_do_dia(tabela: str, station_sk: int | None = None) -> list[float]:
+    filtro = f"observed_at_utc >= '{DIA}' AND observed_at_utc < date_add('{DIA}', 1)"
+    if station_sk is not None:
+        filtro += f" AND station_sk = {station_sk}"
     return [cronometrar(lambda: spark.sql(f"SELECT count(*) FROM {tabela} WHERE {filtro}").collect())[1]
             for _ in range(REPETICOES)]
 
@@ -50,9 +50,9 @@ def formatar(tempos: list[float]) -> str:
     return ", ".join(f"{t:.2f} s" for t in tempos)
 
 
-def reprocessar_estacao(estacao_sk: int) -> int:
-    spark.sql(f"DELETE FROM {COPIA} WHERE estacao_sk = {estacao_sk} AND ano = {ANO}")
-    novas = spark.sql(f"SELECT * FROM {FATO} WHERE estacao_sk = {estacao_sk} AND ano = {ANO}")
+def reprocessar_estacao(station_sk: int) -> int:
+    spark.sql(f"DELETE FROM {COPIA} WHERE station_sk = {station_sk} AND ano = {ANO}")
+    novas = spark.sql(f"SELECT * FROM {FATO} WHERE station_sk = {station_sk} AND ano = {ANO}")
     novas.write.format("delta").mode("append").saveAsTable(COPIA)
     return novas.count()
 
@@ -64,28 +64,28 @@ def reprocessar_ano() -> int:
     return ano.count()
 
 
-def troca_de_tipo_com_leitor(estacao_sk: int) -> None:
+def troca_de_tipo_com_leitor(station_sk: int) -> None:
     espera: list[float] = []
 
     def leitor() -> None:
         time.sleep(ESPERA_LEITOR_S)
-        espera.append(cronometrar(lambda: spark.sql(f"SELECT count(*) FROM {COPIA} WHERE estacao_sk = {estacao_sk}").collect())[1])
+        espera.append(cronometrar(lambda: spark.sql(f"SELECT count(*) FROM {COPIA} WHERE station_sk = {station_sk}").collect())[1])
 
     fio = threading.Thread(target=leitor)
     fio.start()
-    medir("ALTER COLUMN pressao_mb TYPE float, caminho nativo (estreitar o tipo)",
-          f"ALTER TABLE {COPIA} ALTER COLUMN pressao_mb TYPE float")
-    _, reescrita = cronometrar(lambda: spark.table(COPIA).withColumn("pressao_mb", F.col("pressao_mb").cast("float"))
+    medir("ALTER COLUMN pressure_mb TYPE float, caminho nativo (estreitar o tipo)",
+          f"ALTER TABLE {COPIA} ALTER COLUMN pressure_mb TYPE float")
+    _, reescrita = cronometrar(lambda: spark.table(COPIA).withColumn("pressure_mb", F.col("pressure_mb").cast("float"))
                                .write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable(COPIA))
     fio.join()
-    print(f"ALTER COLUMN pressao_mb TYPE float, reescrevendo a tabela com cast: {reescrita:.2f} s")
+    print(f"ALTER COLUMN pressure_mb TYPE float, reescrevendo a tabela com cast: {reescrita:.2f} s")
     print(f"  consulta de 1 estacao feita 1 s depois do inicio esperou {espera[0]:.2f} s")
 
 
 def main() -> None:
-    sk = spark.sql(f"SELECT estacao_sk FROM {DIM_ESTACAO} WHERE cod = '{ESTACAO}' AND {ANO} BETWEEN ano_inicio AND ano_fim").first().estacao_sk
+    sk = spark.sql(f"SELECT station_sk FROM {DIM_ESTACAO} WHERE cod = '{ESTACAO}' AND {ANO} BETWEEN first_year AND last_year").first().station_sk
     linhas = spark.table(FATO).count()
-    print(f"fato: {linhas} linhas, {tamanho(FATO)}, ano {ANO}, estacao {ESTACAO} (estacao_sk {sk}), dia {DIA}")
+    print(f"fato: {linhas} linhas, {tamanho(FATO)}, ano {ANO}, estacao {ESTACAO} (station_sk {sk}), dia {DIA}")
 
     spark.sql(f"DROP TABLE IF EXISTS {COPIA}")
     try:
@@ -103,7 +103,7 @@ def main() -> None:
         print(f"reprocessar o ano {ANO} inteiro por replaceWhere (a menor unidade do pipeline): {gravadas} linhas, {t:.2f} s")
 
         inicio = time.perf_counter()
-        spark.sql(f"DELETE FROM {COPIA} WHERE estacao_sk = {sk} AND data_hora_utc >= '{DIA}' AND data_hora_utc < date_add('{DIA}', 1)")
+        spark.sql(f"DELETE FROM {COPIA} WHERE station_sk = {sk} AND observed_at_utc >= '{DIA}' AND observed_at_utc < date_add('{DIA}', 1)")
         print(f"DELETE de 1 dia da {ESTACAO}: {(time.perf_counter() - inicio) * 1000:.0f} ms")
         for tentativa in range(5):
             try:

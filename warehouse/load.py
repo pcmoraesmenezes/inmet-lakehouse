@@ -3,14 +3,14 @@ import psycopg
 
 from core.transform import COLUNAS_MEDIDA
 
-SQL_COPY = f"COPY dw.medicao (cod, data_hora_utc, {', '.join(COLUNAS_MEDIDA)}) FROM STDIN"
+SQL_COPY = f"COPY dw.medicao (cod, observed_at_utc, {', '.join(COLUNAS_MEDIDA)}) FROM STDIN"
 SQL_ESTACAO = """
-    INSERT INTO dw.estacao (cod, nome, uf, regiao, latitude, longitude, altitude, data_fundacao)
+    INSERT INTO dw.estacao (cod, nome, uf, regiao, latitude, longitude, altitude, founded_on)
     VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
     ON CONFLICT (cod) DO UPDATE SET
         nome = EXCLUDED.nome, uf = EXCLUDED.uf, regiao = EXCLUDED.regiao,
         latitude = EXCLUDED.latitude, longitude = EXCLUDED.longitude,
-        altitude = EXCLUDED.altitude, data_fundacao = EXCLUDED.data_fundacao
+        altitude = EXCLUDED.altitude, founded_on = EXCLUDED.founded_on
 """
 
 
@@ -19,7 +19,7 @@ def carregar(dw: psycopg.Connection, ano: int, estacao: tuple, medicoes: list[tu
         cur.execute(SQL_ESTACAO, estacao)
         cur.execute(
             "DELETE FROM dw.medicao WHERE cod = %s "
-            "AND data_hora_utc >= make_date(%s, 1, 1) AND data_hora_utc < make_date(%s + 1, 1, 1)",
+            "AND observed_at_utc >= make_date(%s, 1, 1) AND observed_at_utc < make_date(%s + 1, 1, 1)",
             (estacao[0], ano, ano),
         )
         with cur.copy(SQL_COPY) as copia:

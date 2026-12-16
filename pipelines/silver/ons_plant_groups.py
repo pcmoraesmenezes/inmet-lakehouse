@@ -5,7 +5,7 @@ from pathlib import Path
 from pyspark.sql import SparkSession, functions as F
 
 RAW = Path("/Volumes/workspace/inmet/raw/ons")
-GERACAO = "workspace.inmet.silver_ons_geracao"
+GERACAO = "workspace.silver.ons_generation"
 
 spark = SparkSession.builder.getOrCreate()
 
@@ -34,12 +34,12 @@ def main() -> None:
 
     print("sem ceg e fora de conjunto, as maiores:")
     (renovavel.filter(F.col("ceg").isNull() & ~e_conjunto)
-     .groupBy("tipo", "usina", "id_ons", "uf", "modalidade")
-     .agg(F.round(F.sum("geracao_mwmed") / 1e6, 2).alias("twh"), F.min("ano").alias("de"), F.max("ano").alias("ate"))
+     .groupBy("tipo", "usina", "id_ons", "uf", "dispatch_mode")
+     .agg(F.round(F.sum("generation_mw_avg") / 1e6, 2).alias("twh"), F.min("ano").alias("de"), F.max("ano").alias("ate"))
      .orderBy(F.desc("twh")).show(70, truncate=False))
 
     conjuntos = (renovavel.filter(F.col("ceg").isNull() & e_conjunto)
-                 .groupBy("tipo", "id_ons", "usina").agg(F.sum("geracao_mwmed").alias("mwh")).cache())
+                 .groupBy("tipo", "id_ons", "usina").agg(F.sum("generation_mw_avg").alias("mwh")).cache())
     total = conjuntos.count()
     achados = {}
     for da_geracao in ("id_ons", "usina"):

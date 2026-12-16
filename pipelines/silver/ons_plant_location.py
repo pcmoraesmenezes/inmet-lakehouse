@@ -14,11 +14,11 @@ from core import plants
 from core.dimension import nativo
 
 RAW = Path("/Volumes/workspace/inmet/raw")
-GERACAO = "workspace.inmet.silver_ons_geracao"
-SIGA = "workspace.inmet.bronze_siga"
-TABELA = "workspace.inmet.silver_ons_usina_local"
-ESQUEMA = ("unidade string, origem string, ceg string, nucleo_ceg bigint, inicio date, fim date, nome_siga string, "
-           "uf_siga string, lat double, lon double, potencia_kw double, tem_coordenada boolean, dentro_da_uf boolean")
+GERACAO = "workspace.silver.ons_generation"
+SIGA = "workspace.bronze.siga_plants"
+TABELA = "workspace.silver.ons_plant_location"
+ESQUEMA = ("unidade string, origem string, ceg string, ceg_core bigint, inicio date, fim date, siga_name string, "
+           "siga_state string, lat double, lon double, capacity_kw double, has_coordinates boolean, inside_state boolean")
 
 spark = SparkSession.builder.getOrCreate()
 spark.conf.set("spark.sql.session.timeZone", "UTC")
@@ -27,8 +27,8 @@ spark.conf.set("spark.sql.session.timeZone", "UTC")
 def geracao_por_mes() -> pd.DataFrame:
     df = (spark.table(GERACAO).filter(F.col("tipo").isin("EOLIELÉTRICA", "FOTOVOLTAICA"))
           .groupBy("tipo", "id_ons", "ceg", F.upper("usina").startswith("CONJ").alias("conjunto"),
-                   F.trunc("data_hora_local", "month").alias("mes"))
-          .agg(F.sum("geracao_mwmed").alias("mwh"))).toPandas()
+                   F.trunc("observed_at_local", "month").alias("mes"))
+          .agg(F.sum("generation_mw_avg").alias("mwh"))).toPandas()
     df["ceg"] = df.ceg.str.strip()
     return df
 
@@ -51,16 +51,16 @@ def gravar(ligados: pd.DataFrame) -> None:
 def main() -> None:
     geracao = geracao_por_mes()
     cadastro = plants.cadastro(spark.table(SIGA).toPandas(), geo.carregar_contornos())
-    ligados = plants.vinculos(geracao, relacao()).merge(cadastro, on="nucleo_ceg", how="left")
-    for coluna in ("tem_coordenada", "dentro_da_uf"):
+    ligados = plants.vinculos(geracao, relacao()).merge(cadastro, on="ceg_core", how="left")
+    for coluna in ("has_coordinates", "inside_state"):
         ligados[coluna] = ligados[coluna].eq(True)
     gravar(ligados)
 
-    distintas = ligados.drop_duplicates("nucleo_ceg")
-    print(f"{len(ligados)} vínculos, {len(distintas)} usinas: {int(distintas.tem_coordenada.sum())} com coordenada, "
-          f"{int(distintas.dentro_da_uf.sum())} dentro do estado declarado")
-    fora = distintas[distintas.tem_coordenada & ~distintas.dentro_da_uf]
-    print(fora[["nome_siga", "uf_siga", "lat", "lon"]].head(15).to_string(index=False))
+    distintas = ligados.drop_duplicates("ceg_core")
+    print(f"{len(ligados)} vínculos, {len(distintas)} usinas: {int(distintas.has_coordinates.sum())} com coordenada, "
+          f"{int(distintas.inside_state.sum())} dentro do estado declarado")
+    fora = distintas[distintas.has_coordinates & ~distintas.inside_state]
+    print(fora[["siga_name", "siga_state", "lat", "lon"]].head(15).to_string(index=False))
 
     meses = plants.situacao_por_mes(geracao, ligados)
     energia = meses.groupby(["tipo", "situacao"]).mwh.sum() / 1e6

@@ -6,8 +6,8 @@ from pathlib import Path
 ARQUIVO = Path(__file__).resolve().parent.parent / "warehouse" / "sql" / "queries.sql"
 ORIGENS = {
     "postgres": "dw.medicao m JOIN dw.estacao e ON e.cod = m.cod",
-    "lakehouse": ("workspace.inmet.gold_fato_medicao_hora m "
-                  "JOIN workspace.inmet.gold_dim_estacao e ON e.estacao_sk = m.estacao_sk"),
+    "lakehouse": ("workspace.gold.fact_measurement_hourly m "
+                  "JOIN workspace.gold.dim_station e ON e.station_sk = m.station_sk"),
 }
 ESCOPOS = {"MG": "AND e.uf = 'MG'", "BR": ""}
 CABECALHO = re.compile(r"^-- (Q\d): (.+?) \| consumidor: (.+)$", re.M)

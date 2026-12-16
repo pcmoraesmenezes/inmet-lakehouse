@@ -18,19 +18,19 @@ def decimal(texto: pd.Series) -> pd.Series:
 def cadastro(siga: pd.DataFrame, contornos: dict) -> pd.DataFrame:
     """Uma linha por número de CEG, com a coordenada conferida contra o contorno do estado declarado."""
     usinas = pd.DataFrame({
-        "nucleo_ceg": pd.to_numeric(siga.IdeNucleoCEG, errors="coerce").astype("Int64"),
-        "nome_siga": siga.NomEmpreendimento, "uf_siga": siga.SigUFPrincipal,
+        "ceg_core": pd.to_numeric(siga.IdeNucleoCEG, errors="coerce").astype("Int64"),
+        "siga_name": siga.NomEmpreendimento, "siga_state": siga.SigUFPrincipal,
         "lat": decimal(siga.NumCoordNEmpreendimento), "lon": decimal(siga.NumCoordEEmpreendimento),
-        "potencia_kw": decimal(siga.MdaPotenciaOutorgadaKw),
+        "capacity_kw": decimal(siga.MdaPotenciaOutorgadaKw),
     })
     # Zero e o preenchimento de quem nao tem coordenada, nao um ponto no mapa.
     zerada = (usinas.lat == 0) | (usinas.lon == 0)
     usinas.loc[zerada, ["lat", "lon"]] = float("nan")
-    usinas["tem_coordenada"] = usinas.lat.notna() & usinas.lon.notna()
-    usinas["dentro_da_uf"] = [bool(tem and uf in contornos and geo.na_uf(lo, la, contornos[uf]))
-                              for tem, uf, la, lo in zip(usinas.tem_coordenada, usinas.uf_siga, usinas.lat, usinas.lon)]
-    return (usinas.sort_values("tem_coordenada", ascending=False, kind="stable")
-            .drop_duplicates("nucleo_ceg").dropna(subset=["nucleo_ceg"]))
+    usinas["has_coordinates"] = usinas.lat.notna() & usinas.lon.notna()
+    usinas["inside_state"] = [bool(tem and uf in contornos and geo.na_uf(lo, la, contornos[uf]))
+                              for tem, uf, la, lo in zip(usinas.has_coordinates, usinas.siga_state, usinas.lat, usinas.lon)]
+    return (usinas.sort_values("has_coordinates", ascending=False, kind="stable")
+            .drop_duplicates("ceg_core").dropna(subset=["ceg_core"]))
 
 
 def vinculos(geracao: pd.DataFrame, relacao: pd.DataFrame) -> pd.DataFrame:
@@ -48,7 +48,7 @@ def vinculos(geracao: pd.DataFrame, relacao: pd.DataFrame) -> pd.DataFrame:
         "fim": pd.to_datetime(membros.dat_fimrelacionamento, errors="coerce"), "origem": "conjunto",
     })
     todos = pd.concat([diretas, membros], ignore_index=True)
-    todos["nucleo_ceg"] = nucleo(todos.ceg)
+    todos["ceg_core"] = nucleo(todos.ceg)
     return todos
 
 
@@ -57,11 +57,11 @@ def situacao_por_mes(geracao: pd.DataFrame, ligados: pd.DataFrame) -> pd.DataFra
     meses = geracao.copy()
     meses["unidade"] = meses.ceg.where(meses.ceg.notna(), meses.id_ons.str.strip().str.upper())
     meses["linha"] = range(len(meses))
-    pares = meses[["linha", "unidade", "mes"]].merge(ligados[["unidade", "inicio", "fim", "tem_coordenada"]], on="unidade")
+    pares = meses[["linha", "unidade", "mes"]].merge(ligados[["unidade", "inicio", "fim", "has_coordinates"]], on="unidade")
     mes = pd.to_datetime(pares.mes)
     vigente = ((pares.inicio.isna() | (pares.inicio <= mes + pd.offsets.MonthEnd(0)))
                & (pares.fim.isna() | (pares.fim >= mes)))
-    contagem = (pares[vigente].assign(local=lambda p: p.tem_coordenada.eq(True))
+    contagem = (pares[vigente].assign(local=lambda p: p.has_coordinates.eq(True))
                 .groupby("linha").local.agg(["size", "sum"]))
     meses = meses.join(contagem, on="linha")
     meses["situacao"] = "sem usina vigente"
@@ -74,7 +74,7 @@ def situacao_por_mes(geracao: pd.DataFrame, ligados: pd.DataFrame) -> pd.DataFra
 
 def espalhamento_km(ligados: pd.DataFrame) -> pd.Series:
     """Maior distância de uma usina ao centro do seu conjunto."""
-    com_local = ligados[(ligados.origem == "conjunto") & ligados.tem_coordenada.eq(True)]
+    com_local = ligados[(ligados.origem == "conjunto") & ligados.has_coordinates.eq(True)]
     centro = com_local.groupby("unidade")[["lat", "lon"]].transform("mean")
     distancias = [geo.distancia_km(la, lo, cla, clo) for la, lo, cla, clo in zip(com_local.lat, com_local.lon, centro.lat, centro.lon)]
     return pd.Series(distancias, index=com_local.unidade).groupby(level=0).max()

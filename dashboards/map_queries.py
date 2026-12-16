@@ -29,10 +29,10 @@ class Mapa:
 
 MAPAS = (
     Mapa("01_sol.png", "Onde bate mais sol no Brasil?", "mais escuro, mais sol", "kWh por m²\npor dia",
-         "m.radiacao_kjm2", f"COUNT(CASE WHEN m.radiacao_kjm2 > 0 THEN 1 END) >= {HORAS_DE_SOL_DO_DIA_COMPLETO}",
+         "m.radiation_kj_m2", f"COUNT(CASE WHEN m.radiation_kj_m2 > 0 THEN 1 END) >= {HORAS_DE_SOL_DO_DIA_COMPLETO}",
          f"COUNT(*) * {KJ_POR_KWH}", 3, ("#fbd9ae", "#e8871e", "#a34a06", "#4a1c02")),
     Mapa("02_vento.png", "Onde venta mais no Brasil?", "mais escuro, mais vento", "metros por\nsegundo",
-         "m.vento_vel_ms", f"COUNT(m.vento_vel_ms) >= {HORAS_DE_VENTO_DO_DIA_COMPLETO}",
+         "m.wind_speed_ms", f"COUNT(m.wind_speed_ms) >= {HORAS_DE_VENTO_DO_DIA_COMPLETO}",
          "SUM(horas)", 0.3, ("#cfe3f5", "#5b9bd5", "#1f5f99", "#08264a")),
 )
 
@@ -43,8 +43,8 @@ def sql_por_estacao(mapa: Mapa, motor: str, origem: str, ano: int) -> str:
     latitude, longitude = COORDENADAS[motor]
     por_dia = (f"SELECT e.cod, e.nome, e.uf, e.regiao, {latitude} AS latitude, {longitude} AS longitude, "
                f"{soma_sql(mapa.coluna, motor)} AS soma, COUNT({mapa.coluna}) AS horas FROM {origem} "
-               f"WHERE m.data_hora_utc >= '{ano}-01-01' AND m.data_hora_utc < '{ano + 1}-01-01' "
-               f"GROUP BY e.cod, e.nome, e.uf, e.regiao, {latitude}, {longitude}, CAST(m.data_hora_utc AS DATE) "
+               f"WHERE m.observed_at_utc >= '{ano}-01-01' AND m.observed_at_utc < '{ano + 1}-01-01' "
+               f"GROUP BY e.cod, e.nome, e.uf, e.regiao, {latitude}, {longitude}, CAST(m.observed_at_utc AS DATE) "
                f"HAVING {mapa.dia_completo}")
     por_estacao = (f"SELECT {estacao}, SUM(soma) AS soma, {mapa.divisor} AS divisor FROM ({por_dia}) d "
                    f"GROUP BY {estacao} HAVING COUNT(*) >= {DIAS_COMPLETOS_MINIMOS}")

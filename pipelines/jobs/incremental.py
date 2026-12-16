@@ -26,7 +26,7 @@ from ingest import extract_zip
 FORCAR: tuple[int, ...] = ()
 # Anos em que a diferença para o publicado foi conferida e vale. Não dispensa a conferência dos arquivos.
 ACEITAR: tuple[int, ...] = ()
-LOG = "workspace.inmet.log_rodada"
+LOG = "workspace.ops.run_log"
 ESQUEMA_LOG = ("rodada STRING, ano INT, sha256 STRING, linhas BIGINT, status STRING, erro STRING, "
                "duracao_s DOUBLE, registrado_em TIMESTAMP")
 
@@ -150,7 +150,7 @@ def carregar(anos: list[int], manifesto: dict, duracao: dict[int, float], modulo
 def registrar(rodada: str, anos: list[int], manifesto: dict, duracao: dict[int, float], erro: str | None) -> None:
     fato = {} if erro else {
         r.ano: r["count"] for r in
-        spark.table("workspace.inmet.gold_fato_medicao_hora").groupBy("ano").count().collect()}
+        spark.table("workspace.gold.fact_measurement_hourly").groupBy("ano").count().collect()}
     agora = datetime.now(timezone.utc)
     linhas = [(rodada, ano, manifesto[ano]["sha256"], fato.get(ano), "erro" if erro else "ok", erro,
                round(duracao[ano], 1), agora) for ano in anos]

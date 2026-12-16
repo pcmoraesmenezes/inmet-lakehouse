@@ -2,10 +2,10 @@
 from datetime import datetime
 
 COLUNAS_MEDIDA = [
-    "precip_mm", "pressao_mb", "pressao_max_mb", "pressao_min_mb", "radiacao_kjm2",
-    "temp_ar_c", "temp_orvalho_c", "temp_max_c", "temp_min_c", "temp_orvalho_max_c",
-    "temp_orvalho_min_c", "umid_max_pct", "umid_min_pct", "umid_pct", "vento_dir_gr",
-    "vento_rajada_ms", "vento_vel_ms",
+    "precip_mm", "pressure_mb", "pressure_max_mb", "pressure_min_mb", "radiation_kj_m2",
+    "air_temp_c", "dew_point_c", "temp_max_c", "temp_min_c", "dew_point_max_c",
+    "dew_point_min_c", "humidity_max_pct", "humidity_min_pct", "humidity_pct", "wind_direction_deg",
+    "wind_gust_ms", "wind_speed_ms",
 ]
 FORMATOS_FUNDACAO = ("%Y-%m-%d", "%d/%m/%y")
 HORA_DIA_UTC = (10, 20)
@@ -14,10 +14,10 @@ DESLOCAMENTO_LOCAL_H = -3
 FORMATOS_DATA_HORA = ("%Y-%m-%d %H:%M", "%Y/%m/%d %H%M UTC")
 
 
-def periodo_do_dia(hora_utc: int) -> str:
-    if HORA_DIA_UTC[0] <= hora_utc <= HORA_DIA_UTC[1]:
+def periodo_do_dia(hour_utc: int) -> str:
+    if HORA_DIA_UTC[0] <= hour_utc <= HORA_DIA_UTC[1]:
         return "dia"
-    if hora_utc >= HORA_NOITE_UTC[0] or hora_utc <= HORA_NOITE_UTC[1]:
+    if hour_utc >= HORA_NOITE_UTC[0] or hour_utc <= HORA_NOITE_UTC[1]:
         return "noite"
     return "transicao"
 

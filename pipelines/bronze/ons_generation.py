@@ -12,7 +12,7 @@ from pyspark.sql import SparkSession, functions as F
 from core.manifest import ultimos_por_url
 
 RAW = Path("/Volumes/workspace/inmet/raw/ons")
-TABELA = "workspace.inmet.bronze_ons_geracao"
+TABELA = "workspace.bronze.ons_generation"
 
 spark = SparkSession.builder.getOrCreate()
 # din_instante vira texto aqui: outro fuso de sessao deslocaria a hora gravada na origem.

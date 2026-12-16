@@ -1,7 +1,7 @@
 from core.contracts import CAMADAS, carregar, problemas
 from core.transform import COLUNAS_MEDIDA
 
-MEDICOES = {"silver": "workspace.inmet.silver_medicao", "gold": "workspace.inmet.gold_fato_medicao_hora"}
+MEDICOES = {"silver": "workspace.silver.measurement", "gold": "workspace.gold.fact_measurement_hourly"}
 
 
 def test_contratos_bem_formados():

@@ -21,12 +21,12 @@ def sql_do_mes(motor: str, origem: str, ano: int, mes: int) -> str:
     """A origem já aplica as regras de linha da ouro, então estação sem nenhuma medida no mês não entra."""
     inicio, fim = date(ano, mes, 1), date(ano + mes // 12, mes % 12 + 1, 1)
     completo = f"horas_sol >= {HORAS_DE_SOL_DO_DIA_COMPLETO}"
-    por_dia = (f"SELECT e.uf, e.cod, CAST(m.data_hora_utc AS DATE) AS dia, "
-               f"COUNT(CASE WHEN m.radiacao_kjm2 > 0 THEN 1 END) AS horas_sol, "
-               f"{soma_sql('m.radiacao_kjm2', motor)} AS radiacao, COUNT(m.vento_vel_ms) AS horas_vento, "
-               f"{soma_sql('m.vento_vel_ms', motor)} AS vento FROM {origem} "
-               f"WHERE m.data_hora_utc >= '{inicio}' AND m.data_hora_utc < '{fim}' "
-               f"GROUP BY e.uf, e.cod, CAST(m.data_hora_utc AS DATE)")
+    por_dia = (f"SELECT e.uf, e.cod, CAST(m.observed_at_utc AS DATE) AS dia, "
+               f"COUNT(CASE WHEN m.radiation_kj_m2 > 0 THEN 1 END) AS horas_sol, "
+               f"{soma_sql('m.radiation_kj_m2', motor)} AS radiacao, COUNT(m.wind_speed_ms) AS horas_vento, "
+               f"{soma_sql('m.wind_speed_ms', motor)} AS vento FROM {origem} "
+               f"WHERE m.observed_at_utc >= '{inicio}' AND m.observed_at_utc < '{fim}' "
+               f"GROUP BY e.uf, e.cod, CAST(m.observed_at_utc AS DATE)")
     return (f"SELECT uf, COUNT(DISTINCT cod), SUM(horas_vento), SUM(CASE WHEN {completo} THEN radiacao END), "
             f"COUNT(CASE WHEN {completo} THEN 1 END), SUM(vento) FROM ({por_dia}) d GROUP BY uf")
 

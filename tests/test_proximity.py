@@ -13,7 +13,7 @@ def test_distancia_e_a_mesma_do_calculo_ponto_a_ponto():
 
 def test_ponto_usa_a_mediana_das_usinas_vigentes_no_ano():
     geracao = pd.DataFrame({"unidade": ["CJ", "CJ"], "ano": [2020, 2022], "tipo": ["E", "E"], "mwh": [1.0, 1.0]})
-    ligados = pd.DataFrame({"unidade": ["CJ"] * 4, "tem_coordenada": [True] * 4,
+    ligados = pd.DataFrame({"unidade": ["CJ"] * 4, "has_coordinates": [True] * 4,
                             "inicio": pd.to_datetime(["2019-01-01"] * 3 + ["2021-06-01"]), "fim": pd.to_datetime([None] * 4),
                             "lat": [-5.0, -5.1, -12.0, -5.2], "lon": [-36.0, -36.1, -42.0, -36.2]})
     pontos = pontos_por_ano(geracao, ligados)

@@ -13,12 +13,12 @@ from pyspark.sql import SparkSession
 from core.fingerprint import SOMAS, resumo
 
 ANOS = [2023, 2024, 2025]
-FATO = "workspace.inmet.gold_fato_medicao_hora"
-DIM_ESTACAO = "workspace.inmet.gold_dim_estacao"
+FATO = "workspace.gold.fact_measurement_hourly"
+DIM_ESTACAO = "workspace.gold.dim_station"
 
 spark = SparkSession.builder.getOrCreate()
 registros = spark.sql(
-    f"SELECT d.cod, f.ano, count(*), {SOMAS['lakehouse']} FROM {FATO} f JOIN {DIM_ESTACAO} d USING (estacao_sk) "
+    f"SELECT d.cod, f.ano, count(*), {SOMAS['lakehouse']} FROM {FATO} f JOIN {DIM_ESTACAO} d USING (station_sk) "
     f"WHERE f.ano IN ({', '.join(map(str, ANOS))}) GROUP BY d.cod, f.ano").collect()
 for ano, texto in resumo([tuple(r) for r in registros]).items():
     print(f"rodada {ano} {texto}")

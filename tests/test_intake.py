@@ -40,6 +40,6 @@ def test_republicacao_acusa_altitude_estacao_ausente_e_linha_perdida():
 
 
 def test_unidade_trocada_sai_da_razao_e_ano_normal_nao():
-    assert problemas_de_unidade({"vento_vel_ms": 2.1}, {"vento_vel_ms": 2.0}) == []
-    assert problemas_de_unidade({"vento_vel_ms": 7.2}, {"vento_vel_ms": 2.0})
-    assert problemas_de_unidade({"vento_vel_ms": None}, {"vento_vel_ms": 2.0})
+    assert problemas_de_unidade({"wind_speed_ms": 2.1}, {"wind_speed_ms": 2.0}) == []
+    assert problemas_de_unidade({"wind_speed_ms": 7.2}, {"wind_speed_ms": 2.0})
+    assert problemas_de_unidade({"wind_speed_ms": None}, {"wind_speed_ms": 2.0})

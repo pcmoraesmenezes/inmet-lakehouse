@@ -11,10 +11,10 @@ from pyspark.sql import SparkSession, functions as F
 from core import proximity
 from core.dimension import nativo
 
-GERACAO = "workspace.inmet.silver_ons_geracao"
-LIGACAO = "workspace.inmet.silver_ons_usina_local"
-MEDICAO = "workspace.inmet.silver_medicao"
-ESTACAO = "workspace.inmet.silver_estacao_ano"
+GERACAO = "workspace.silver.ons_generation"
+LIGACAO = "workspace.silver.ons_plant_location"
+MEDICAO = "workspace.silver.measurement"
+ESTACAO = "workspace.silver.station_year"
 LIMITES_KM = [10, 25, 50, 75, 100, 150, 200]
 # Dia com dado: 18 horas de vento, ou 10 horas com radiacao positiva. Os mesmos cortes dos mapas do painel.
 MEDIDA_DO_TIPO = {"EOLIELÉTRICA": "dias_vento", "FOTOVOLTAICA": "dias_sol"}
@@ -22,7 +22,7 @@ DIAS_MINIMOS = [330, 183]
 # Limite e exigencia da junção gravada.
 LIMITE_KM = 100
 DIAS_DA_JUNCAO = 183
-TABELA = "workspace.inmet.silver_ons_estacao"
+TABELA = "workspace.silver.ons_nearest_station"
 
 spark = SparkSession.builder.getOrCreate()
 spark.conf.set("spark.sql.session.timeZone", "UTC")
@@ -32,21 +32,21 @@ def geracao_por_ano() -> pd.DataFrame:
     conjunto = F.upper("usina").startswith("CONJ")
     unidade = F.when(F.col("ceg").isNotNull(), F.trim("ceg")).when(conjunto, F.upper(F.trim("id_ons")))
     return (spark.table(GERACAO).filter(F.col("tipo").isin(*MEDIDA_DO_TIPO))
-            .groupBy("tipo", unidade.alias("unidade"), "ano").agg(F.sum("geracao_mwmed").alias("mwh"))
+            .groupBy("tipo", unidade.alias("unidade"), "ano").agg(F.sum("generation_mw_avg").alias("mwh"))
             .filter(F.col("unidade").isNotNull() & F.col("mwh").isNotNull())).toPandas()
 
 
 def ligacao() -> pd.DataFrame:
-    df = spark.table(LIGACAO).select("unidade", "inicio", "fim", "lat", "lon", "tem_coordenada").toPandas()
+    df = spark.table(LIGACAO).select("unidade", "inicio", "fim", "lat", "lon", "has_coordinates").toPandas()
     return df.assign(inicio=pd.to_datetime(df.inicio), fim=pd.to_datetime(df.fim))
 
 
 def estacoes() -> pd.DataFrame:
-    dias = (spark.table(MEDICAO).groupBy("cod", "ano", F.to_date("data_hora_utc").alias("dia"))
-            .agg(F.count("vento_vel_ms").alias("vento"), F.sum((F.col("radiacao_kjm2") > 0).cast("int")).alias("sol"))
+    dias = (spark.table(MEDICAO).groupBy("cod", "ano", F.to_date("observed_at_utc").alias("dia"))
+            .agg(F.count("wind_speed_ms").alias("vento"), F.sum((F.col("radiation_kj_m2") > 0).cast("int")).alias("sol"))
             .groupBy("cod", "ano").agg(F.sum((F.col("vento") >= 18).cast("int")).alias("dias_vento"),
                                        F.sum((F.col("sol") >= 10).cast("int")).alias("dias_sol")))
-    locais = spark.table(ESTACAO).filter("em_uf").select("cod", "ano", "lat", "lon")
+    locais = spark.table(ESTACAO).filter("in_state").select("cod", "ano", "lat", "lon")
     return dias.join(locais, ["cod", "ano"]).toPandas()
 
 

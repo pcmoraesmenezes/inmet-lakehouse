@@ -15,7 +15,7 @@ from core.transform import COLUNAS_MEDIDA, decimal
 
 SAIDA = Path(__file__).resolve().parent / "expected_gold_br.json"
 LIMITE_RADIACAO_KJM2 = 5000
-RADIACAO = COLUNAS_MEDIDA.index("radiacao_kjm2")
+RADIACAO = COLUNAS_MEDIDA.index("radiation_kj_m2")
 ANOS = range(2016, 2026)
 
 
@@ -41,14 +41,14 @@ def main() -> None:
         for _, (metadados, dados) in ler_do_zip(ano):
             regiao, uf, nome, cod, lat, lon, alt, _ = metadados
             lat, lon = decimal(lat), decimal(lon)
-            em_uf = lat is not None and lon is not None and uf in contornos and geo.na_uf(lon, lat, contornos[uf])
+            in_state = lat is not None and lon is not None and uf in contornos and geo.na_uf(lon, lat, contornos[uf])
             linhas = sum(1 for l in dados if tem_medida(l))
             prata += linhas
-            if em_uf:
+            if in_state:
                 fato += linhas
                 fato_mg += linhas if uf == "MG" else 0
                 estacoes.append(dict(cod=cod, ano=ano, nome=nome, uf=uf, regiao=regiao, lat=lat, lon=lon,
-                                     alt=decimal(alt), data_fundacao=None))
+                                     alt=decimal(alt), founded_on=None))
         por_ano[ano] = {"prata": prata, "fato": fato, "fato_mg": fato_mg}
         print(f"{ano}: prata {prata}, fato {fato}, fato de MG {fato_mg}", flush=True)
     dim = dimension.versionar(pd.DataFrame(estacoes))

@@ -10,11 +10,11 @@ LIMITE_ALTITUDE_M = 50
 CODIGO_DA_ESTACAO = re.compile(r"[A-Z]\d{3}")
 
 
-def chave_estacao(cod: str, ano_inicio: int) -> int:
-    # Derivada de cod e ano_inicio: acrescentar uma versão a uma estação não renumera as demais.
+def chave_estacao(cod: str, first_year: int) -> int:
+    # Derivada de cod e first_year: acrescentar uma versão a uma estação não renumera as demais.
     if not CODIGO_DA_ESTACAO.fullmatch(cod):
         raise ValueError(f"codigo de estacao fora do padrao letra e tres digitos: {cod!r}")
-    return ((ord(cod[0]) - 64) * 1000 + int(cod[1:])) * 10000 + ano_inicio
+    return ((ord(cod[0]) - 64) * 1000 + int(cod[1:])) * 10000 + first_year
 
 
 def nativo(valor):
@@ -35,15 +35,15 @@ def versionar(estacoes: pd.DataFrame) -> pd.DataFrame:
         versoes: list[dict] = []
         for registro in grupo.itertuples():
             if versoes and not mudou(versoes[-1]["referencia"], registro):
-                versoes[-1].update(ano_fim=registro.ano, registro=registro)
+                versoes[-1].update(last_year=registro.ano, registro=registro)
             else:
-                versoes.append(dict(ano_inicio=registro.ano, ano_fim=registro.ano, referencia=registro, registro=registro))
+                versoes.append(dict(first_year=registro.ano, last_year=registro.ano, referencia=registro, registro=registro))
         ultimo = grupo.iloc[-1]
         for i, v in enumerate(versoes):
             r = v["registro"]
             linhas.append(dict(cod=cod, nome=ultimo.nome, uf=ultimo.uf, regiao=ultimo.regiao, lat=r.lat, lon=r.lon,
-                               alt=r.alt, data_fundacao=ultimo.data_fundacao, ano_inicio=int(v["ano_inicio"]),
-                               ano_fim=int(v["ano_fim"]), atual=i == len(versoes) - 1))
-    dimensao = pd.DataFrame(linhas).sort_values(["cod", "ano_inicio"]).reset_index(drop=True)
-    dimensao.insert(0, "estacao_sk", [chave_estacao(c, a) for c, a in zip(dimensao.cod, dimensao.ano_inicio)])
+                               alt=r.alt, founded_on=ultimo.founded_on, first_year=int(v["first_year"]),
+                               last_year=int(v["last_year"]), atual=i == len(versoes) - 1))
+    dimensao = pd.DataFrame(linhas).sort_values(["cod", "first_year"]).reset_index(drop=True)
+    dimensao.insert(0, "station_sk", [chave_estacao(c, a) for c, a in zip(dimensao.cod, dimensao.first_year)])
     return dimensao

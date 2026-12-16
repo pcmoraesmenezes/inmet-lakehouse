@@ -4,14 +4,16 @@ from core.transform import COLUNAS_MEDIDA
 # Limites do que é fisicamente possível, largos de propósito: a prata inclui estação na Antártica.
 LIMITES_POR_PREFIXO = {
     "precip": (0, 200),
-    "pressao": (500, 1100),
+    "pressure": (500, 1100),
     # O teto é a radiação que chega ao topo da atmosfera em uma hora.
-    "radiacao": (0, 5000),
+    "radiation": (0, 5000),
+    "air_temp": (-90, 60),
     "temp": (-90, 60),
-    "umid": (0, 100),
-    "vento_dir": (0, 360),
-    "vento_rajada": (0, 120),
-    "vento_vel": (0, 100),
+    "dew_point": (-90, 60),
+    "humidity": (0, 100),
+    "wind_direction": (0, 360),
+    "wind_gust": (0, 120),
+    "wind_speed": (0, 100),
 }
 # Acima disso o problema é do arquivo inteiro, e publicar o que sobrou apagaria um ano bom.
 FRACAO_MAXIMA_EM_QUARENTENA = 0.01

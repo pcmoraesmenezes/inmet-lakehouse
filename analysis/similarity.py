@@ -58,17 +58,17 @@ def ler(consulta: str) -> pd.DataFrame:
 
 
 def main() -> None:
-    medicoes = ler("SELECT cod, data_hora_utc, vento_vel_ms, radiacao_kjm2 FROM dw.medicao "
-                   f"WHERE data_hora_utc >= '{ANO}-01-01' AND data_hora_utc < '{ANO + 1}-01-01'")
-    medicoes["data_hora_utc"] = pd.to_datetime(medicoes.data_hora_utc)
+    medicoes = ler("SELECT cod, observed_at_utc, wind_speed_ms, radiation_kj_m2 FROM dw.medicao "
+                   f"WHERE observed_at_utc >= '{ANO}-01-01' AND observed_at_utc < '{ANO + 1}-01-01'")
+    medicoes["observed_at_utc"] = pd.to_datetime(medicoes.observed_at_utc)
     locais = ler("SELECT cod, latitude AS lat, longitude AS lon FROM dw.estacao").set_index("cod")
 
     resultado = {"ano": ANO}
     # Radiacao so de dia: a noite zerada faria todo par parecer igual.
-    radiacao = medicoes.radiacao_kjm2.where((medicoes.radiacao_kjm2 > 0) & (medicoes.radiacao_kjm2 <= 5000))
-    for nome, valores, horas_do_dia in (("vento", medicoes.vento_vel_ms, 18), ("radiacao", radiacao, 10)):
+    radiacao = medicoes.radiation_kj_m2.where((medicoes.radiation_kj_m2 > 0) & (medicoes.radiation_kj_m2 <= 5000))
+    for nome, valores, horas_do_dia in (("vento", medicoes.wind_speed_ms, 18), ("radiacao", radiacao, 10)):
         quadro = (medicoes.assign(valor=valores)
-                  .pivot(index="data_hora_utc", columns="cod", values="valor").astype("float32"))
+                  .pivot(index="observed_at_utc", columns="cod", values="valor").astype("float32"))
         quadro = quadro.loc[:, quadro.count() >= HORAS_EM_COMUM]
         quadro = quadro[quadro.columns.intersection(locais.index)]
         resultado[nome] = {

@@ -13,7 +13,7 @@ def distancias_km(lat: float, lon: float, lats: np.ndarray, lons: np.ndarray) ->
 
 def pontos_por_ano(geracao: pd.DataFrame, ligados: pd.DataFrame) -> pd.DataFrame:
     """Acrescenta a cada unidade e ano a coordenada mediana das usinas vigentes naquele ano."""
-    com_local = ligados.loc[ligados.tem_coordenada.eq(True), ["unidade", "inicio", "fim", "lat", "lon"]]
+    com_local = ligados.loc[ligados.has_coordinates.eq(True), ["unidade", "inicio", "fim", "lat", "lon"]]
     pares = geracao[["unidade", "ano"]].drop_duplicates().merge(com_local, on="unidade")
     inicio_ano = pd.to_datetime(pares.ano.astype(str) + "-01-01")
     fim_ano = pd.to_datetime(pares.ano.astype(str) + "-12-31")

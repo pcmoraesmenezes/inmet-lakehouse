@@ -24,7 +24,7 @@ def main() -> int:
     with abrir(autocommit=True) as con, con.cursor() as cur:
         for ano in args.anos:
             cur.execute(f"SELECT m.cod, {ano}, count(*), {SOMAS['postgres']} FROM {origem} "
-                        f"WHERE m.data_hora_utc >= '{ano}-01-01' AND m.data_hora_utc < '{ano + 1}-01-01' GROUP BY m.cod")
+                        f"WHERE m.observed_at_utc >= '{ano}-01-01' AND m.observed_at_utc < '{ano + 1}-01-01' GROUP BY m.cod")
             registros += cur.fetchall()
     postgres = resumo(registros)
 

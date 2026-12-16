@@ -13,9 +13,9 @@ The source is public: INMET publishes one zip per year with one CSV per station.
 | Layer | Table | Content |
 |---|---|---|
 | Raw | volume `workspace.inmet.raw` | Original zips, with a manifest of sha256, size and `Last-Modified` per download |
-| Bronze | `bronze_csv` | Every line of every MG CSV as text, plus file, year and ingestion time. 5,820,783 lines |
-| Silver | `silver_estacao_ano`, `silver_medicao` | Typed columns, one UTC timestamp for all three file layouts, rows with no measurement dropped and counted. 5,398,086 rows |
-| Gold | `gold_dim_estacao`, `gold_dim_data`, `gold_dim_hora`, `gold_fato_medicao_hora` | Star schema. The station dimension is versioned when position moves more than 100 m or altitude more than 50 m: 86 rows for 69 stations. The fact has 5,393,421 rows |
+| Bronze | `inmet_lines` | Every line of every MG CSV as text, plus file, year and ingestion time. 5,820,783 lines |
+| Silver | `station_year`, `measurement` | Typed columns, one UTC timestamp for all three file layouts, rows with no measurement dropped and counted. 5,398,086 rows |
+| Gold | `dim_station`, `dim_date`, `dim_hour`, `fact_measurement_hourly` | Star schema. The station dimension is versioned when position moves more than 100 m or altitude more than 50 m: 86 rows for 69 stations. The fact has 5,393,421 rows |
 
 Each layer reconciles against the previous one by year (row counts, duplicates, per-column non-null counts) and stops with an error when the numbers disagree.
 
@@ -62,9 +62,9 @@ uv run --env-file .env python -m warehouse.run --ano 2016
 
 `docker compose up -d etl` starts the simulation: a container that delivers one year every two minutes into a second database, `inmet_sim`, created with `warehouse/sql/schema.sql` plus the delivery ledger in `warehouse/sql/simulation.sql`. Raw CSVs go in `work/csv_mg/<year>/` and are not versioned.
 
-Lakehouse: add the repository as a Git folder in Databricks, download the zips into the volume with `ingest/download_inmet.py`, then run `pipelines/bronze/inmet_lines.py`, which extracts one year at a time, loads the whole country into `bronze_br` and checks it against `analysis/expected_bronze_br.py`, a count taken straight from the zips. `03_analise_bronze.py`, `04_prata.py`, `05_ouro.py` and `06_medir_lakehouse.py` read `bronze_csv`, the MG-only table. Every layer is safe to rerun: loads replace one year at a time.
+Lakehouse: add the repository as a Git folder in Databricks, download the zips into the volume with `ingest/download_inmet.py`, then run `pipelines/bronze/inmet_lines.py`, which extracts one year at a time, loads the whole country into `inmet_lines` and checks it against `analysis/expected_bronze_br.py`, a count taken straight from the zips. `03_analise_bronze.py`, `04_prata.py`, `05_ouro.py` and `06_medir_lakehouse.py` read `inmet_lines`, the MG-only table. Every layer is safe to rerun: loads replace one year at a time.
 
-Silver publishes only rows that pass the rules in `core/quality.py`, which are also Delta `CHECK` constraints on `silver_medicao`. Rejected rows go to `silver_quarentena` with the names of the broken rules, and a year with more than 1% rejected is not published.
+Silver publishes only rows that pass the rules in `core/quality.py`, which are also Delta `CHECK` constraints on `measurement`. Rejected rows go to `quarantine` with the names of the broken rules, and a year with more than 1% rejected is not published.
 
 Before loading, `core/intake.py` refuses a delivery with unexpected columns, unreadable dates, a cut file or a station copied under another code, and compares it with what is published (moved station, missing rows, yearly means outside 0.8 to 1.25 times the median, which is how a silent unit swap shows). `drills/inject_faults.py` injects eight faults into a test schema.
 
@@ -76,7 +76,7 @@ Before loading, `core/intake.py` refuses a delivery with unexpected columns, unr
 
 `ingest/download_siga.py` downloads the ANEEL registry of generation plants (SIGA, ODbL licence), used to locate the plants behind the ONS generation. `pipelines/silver/ons_plant_location.py` links them: a location is known for 95% of the wind energy and 52% of the solar energy from 2016 to 2024, and the rest of the solar is state-level aggregates of small and rooftop plants, which have no location.\n\nEach plant or plant group is matched, year by year, to the nearest INMET station with data within 100 km. How well a station stands for another point was measured between pairs of stations in 2024, with the daily and seasonal cycle removed (`analysis/similarity.py`): daily radiation correlates 0.90 under 25 km and 0.78 at 75 to 100 km, while hourly wind correlates only 0.39 even under 25 km, so station wind is a weak stand-in for the wind at a wind farm at any distance.
 
-`pipelines/jobs/incremental.py` runs bronze, silver and gold only for the years whose zip differs from the last successful run in `workspace.inmet.log_rodada`. Years passed as arguments are reloaded anyway. On Free Edition the full load of the ten years took 1,661 s and reloading one year took 246 s (one run each).
+`pipelines/jobs/incremental.py` runs bronze, silver and gold only for the years whose zip differs from the last successful run in `workspace.ops.run_log`. Years passed as arguments are reloaded anyway. On Free Edition the full load of the ten years took 1,661 s and reloading one year took 246 s (one run each).
 
 ## Limitations
 

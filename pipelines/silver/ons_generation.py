@@ -1,8 +1,8 @@
 """Prata do ONS: geração por usina e hora, com número no lugar do texto e ceg ausente como nulo."""
 from pyspark.sql import SparkSession, functions as F
 
-BRONZE = "workspace.inmet.bronze_ons_geracao"
-PRATA = "workspace.inmet.silver_ons_geracao"
+BRONZE = "workspace.bronze.ons_generation"
+PRATA = "workspace.silver.ons_generation"
 # A origem escreve traço quando a linha não tem um CEG próprio.
 SEM_CEG = "-"
 
@@ -13,12 +13,12 @@ spark.conf.set("spark.sql.session.timeZone", "UTC")
 def preparar(ano: int):
     # A hora fica como o ONS publica, no horário de Brasília.
     return spark.table(BRONZE).filter(F.col("ano") == ano).select(
-        F.col("din_instante").cast("timestamp").alias("data_hora_local"),
-        "id_subsistema", F.col("id_estado").alias("uf"), F.col("cod_modalidadeoperacao").alias("modalidade"),
-        F.col("nom_tipousina").alias("tipo"), F.col("nom_tipocombustivel").alias("combustivel"),
+        F.col("din_instante").cast("timestamp").alias("observed_at_local"),
+        F.col("id_subsistema").alias("subsystem_id"), F.col("id_estado").alias("uf"), F.col("cod_modalidadeoperacao").alias("dispatch_mode"),
+        F.col("nom_tipousina").alias("tipo"), F.col("nom_tipocombustivel").alias("fuel"),
         F.col("nom_usina").alias("usina"), "id_ons",
         F.when(F.trim("ceg") != SEM_CEG, F.col("ceg")).alias("ceg"),
-        F.expr("try_cast(val_geracao AS double)").alias("geracao_mwmed"), "ano")
+        F.expr("try_cast(val_geracao AS double)").alias("generation_mw_avg"), "ano")
 
 
 def carregar_ano(ano: int) -> None:
@@ -36,8 +36,8 @@ def conferir_ano(ano: int) -> bool:
     tabela = spark.table(PRATA).filter(F.col("ano") == ano)
     prata = tabela.agg(
         F.count(F.lit(1)).alias("linhas"), F.sum(F.col("ceg").isNull().cast("int")).alias("sem_ceg"),
-        F.count("geracao_mwmed").alias("com_geracao"), F.count("data_hora_local").alias("com_hora")).first()
-    repetidas = tabela.groupBy("id_ons", "usina", "ceg", "data_hora_local").count().filter("count > 1").count()
+        F.count("generation_mw_avg").alias("com_geracao"), F.count("observed_at_local").alias("com_hora")).first()
+    repetidas = tabela.groupBy("id_ons", "usina", "ceg", "observed_at_local").count().filter("count > 1").count()
     ok = (tuple(bronze) == (prata.linhas, prata.sem_ceg, prata.com_geracao)
           and prata.com_hora == prata.linhas and repetidas == 0)
     print(f"{ano}: {prata.linhas} linhas, {prata.sem_ceg} sem ceg, {prata.com_geracao} com geração, "
@@ -47,12 +47,12 @@ def conferir_ano(ano: int) -> bool:
 
 def relogio() -> None:
     # Com horário de verão na origem, o centro da geração solar de janeiro anda uma hora até 2019 e não em 2020.
-    hora = F.hour("data_hora_local")
+    hora = F.hour("observed_at_local")
     print("hora média da geração solar, janeiro contra março:")
     (spark.table(PRATA)
-     .filter((F.col("tipo") == "FOTOVOLTAICA") & F.col("ano").between(2018, 2020) & F.month("data_hora_local").isin(1, 3))
-     .groupBy("ano", F.month("data_hora_local").alias("mes"))
-     .agg(F.round(F.sum(hora * F.col("geracao_mwmed")) / F.sum("geracao_mwmed"), 2).alias("hora_media"))
+     .filter((F.col("tipo") == "FOTOVOLTAICA") & F.col("ano").between(2018, 2020) & F.month("observed_at_local").isin(1, 3))
+     .groupBy("ano", F.month("observed_at_local").alias("mes"))
+     .agg(F.round(F.sum(hora * F.col("generation_mw_avg")) / F.sum("generation_mw_avg"), 2).alias("hora_media"))
      .orderBy("ano", "mes").show())
 
 
@@ -61,7 +61,7 @@ def sem_ceg() -> None:
     (spark.table(PRATA).filter(F.col("tipo").isin("EOLIELÉTRICA", "FOTOVOLTAICA"))
      .groupBy("tipo", F.col("ceg").isNull().alias("sem_ceg"), F.upper("usina").startswith("CONJ").alias("conjunto"))
      .agg(F.count(F.lit(1)).alias("linhas"), F.countDistinct("usina").alias("usinas"),
-          F.round(F.sum("geracao_mwmed") / 1e6, 1).alias("twh"))
+          F.round(F.sum("generation_mw_avg") / 1e6, 1).alias("twh"))
      .orderBy("tipo", "sem_ceg", "conjunto").show(truncate=False))
 
 

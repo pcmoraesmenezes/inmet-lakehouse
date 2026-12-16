@@ -16,8 +16,8 @@ from core.contracts import CAMADAS, carregar
 from core.transform import COLUNAS_MEDIDA
 
 MANIFESTO = "/Volumes/workspace/inmet/raw/manifest.jsonl"
-ESTACAO_ANO = "workspace.inmet.silver_estacao_ano"
-DIM_ESTACAO = "workspace.inmet.gold_dim_estacao"
+ESTACAO_ANO = "workspace.silver.station_year"
+DIM_ESTACAO = "workspace.gold.dim_station"
 
 spark = SparkSession.builder.getOrCreate()
 anos_manifesto = {json.loads(linha)["ano"] for linha in Path(MANIFESTO).read_text().splitlines() if linha.strip()}
@@ -49,12 +49,12 @@ def conferir(tabela: str, contrato: dict) -> list[str]:
         if vazias:
             falhas.append(f"{vazias} linhas sem nenhuma medida")
     if "radiacao_max_kjm2" in regras:
-        acima = df.filter(F.col("radiacao_kjm2") > regras["radiacao_max_kjm2"]).count()
+        acima = df.filter(F.col("radiation_kj_m2") > regras["radiacao_max_kjm2"]).count()
         if acima:
             falhas.append(f"{acima} radiações acima de {regras['radiacao_max_kjm2']}")
     if regras.get("so_estacao_ano_em_uf"):
-        fora = spark.table(ESTACAO_ANO).filter(~F.col("em_uf")).select("cod", "ano")
-        na_ouro = (df.join(spark.table(DIM_ESTACAO).select("estacao_sk", "cod"), "estacao_sk")
+        fora = spark.table(ESTACAO_ANO).filter(~F.col("in_state")).select("cod", "ano")
+        na_ouro = (df.join(spark.table(DIM_ESTACAO).select("station_sk", "cod"), "station_sk")
                    .join(fora, ["cod", "ano"]).count())
         if na_ouro:
             falhas.append(f"{na_ouro} linhas de estação-ano fora da UF")

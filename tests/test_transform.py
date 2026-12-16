@@ -7,8 +7,8 @@ from core.source_files import ler_bruto
 from core.transform import COLUNAS_MEDIDA, escolher_formato, periodo_do_dia, transformar, valor
 
 DADOS = Path(__file__).resolve().parent / "data"
-RADIACAO = 2 + COLUNAS_MEDIDA.index("radiacao_kjm2")
-VENTO = 2 + COLUNAS_MEDIDA.index("vento_vel_ms")
+RADIACAO = 2 + COLUNAS_MEDIDA.index("radiation_kj_m2")
+VENTO = 2 + COLUNAS_MEDIDA.index("wind_speed_ms")
 
 
 def ler(ano: int):

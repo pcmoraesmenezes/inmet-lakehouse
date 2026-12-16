@@ -1,6 +1,6 @@
 """Simula a estação A502 ganhando uma versão nova e conta quantas chaves da dimensão trocam.
 
-Compara a chave por posição na ordenação com a chave derivada de cod e ano_inicio, nos dados de MG.
+Compara a chave por posição na ordenação com a chave derivada de cod e first_year, nos dados de MG.
 Uso: python3 -m drills.simulate_key
 """
 import sys
@@ -22,8 +22,8 @@ def com_versao_nova(estacoes: pd.DataFrame) -> pd.DataFrame:
 
 
 def chaves_trocadas(antes: pd.DataFrame, depois: pd.DataFrame, coluna: str) -> int:
-    a = antes.set_index(["cod", "ano_inicio"])[coluna]
-    d = depois.set_index(["cod", "ano_inicio"])[coluna]
+    a = antes.set_index(["cod", "first_year"])[coluna]
+    d = depois.set_index(["cod", "first_year"])[coluna]
     return int((a != d.reindex(a.index)).sum())
 
 
@@ -35,8 +35,8 @@ def main() -> None:
         dim["posicao"] = range(1, len(dim) + 1)
     print(f"{ESTACAO} com versão em {ANO_NOVO}: dimensão de {len(antes)} para {len(depois)} linhas")
     print(f"chave por posição:  {chaves_trocadas(antes, depois, 'posicao')} de {len(antes)} trocam")
-    trocadas = chaves_trocadas(antes, depois, "estacao_sk")
-    print(f"chave por cod e ano: {trocadas} de {len(antes)} trocam, chaves únicas: {depois.estacao_sk.is_unique}")
+    trocadas = chaves_trocadas(antes, depois, "station_sk")
+    print(f"chave por cod e ano: {trocadas} de {len(antes)} trocam, chaves únicas: {depois.station_sk.is_unique}")
     sys.exit(1 if trocadas else 0)
 
 

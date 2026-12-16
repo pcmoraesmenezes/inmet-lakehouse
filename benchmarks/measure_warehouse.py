@@ -10,8 +10,8 @@ from warehouse.run import processar
 
 ANO, ESTACAO, DIA = 2025, "A502", "2025-03-15"
 REPETICOES = 3
-CONSULTA_DIA = ("SELECT count(*) FROM dw.medicao WHERE data_hora_utc >= %s "
-                "AND data_hora_utc < %s::date + 1")
+CONSULTA_DIA = ("SELECT count(*) FROM dw.medicao WHERE observed_at_utc >= %s "
+                "AND observed_at_utc < %s::date + 1")
 
 
 def tempo_da_consulta(cur: psycopg.Cursor, sql: str, params: tuple) -> float:
@@ -39,7 +39,7 @@ def main() -> None:
               f"{', '.join(f'{t:.2f}s' for t in tempos)}")
 
         inicio = time.perf_counter()
-        cur.execute("DELETE FROM dw.medicao WHERE cod = %s AND data_hora_utc >= %s AND data_hora_utc < %s::date + 1",
+        cur.execute("DELETE FROM dw.medicao WHERE cod = %s AND observed_at_utc >= %s AND observed_at_utc < %s::date + 1",
                     (ESTACAO, DIA, DIA))
         apagadas = cur.rowcount
         dw.rollback()

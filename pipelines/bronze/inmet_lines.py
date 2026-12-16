@@ -12,7 +12,7 @@ from ingest import extract_zip
 
 RAW = "/Volumes/workspace/inmet/raw"
 CSV_DIR = f"{RAW}/zips/csv_br"
-TABELA = "workspace.inmet.bronze_br"
+TABELA = "workspace.bronze.inmet_lines"
 ANOS = None
 UF = None
 COLUNAS = [f"c{i:02d}" for i in range(20)]
@@ -26,7 +26,7 @@ spark = SparkSession.builder.getOrCreate()
 def criar_tabela() -> None:
     colunas = ", ".join(f"{c} STRING" for c in COLUNAS)
     spark.sql(f"CREATE TABLE IF NOT EXISTS {TABELA} "
-              f"(arquivo STRING, uf STRING, ano INT, ingestao_em TIMESTAMP, {colunas}, sha256 STRING) USING DELTA")
+              f"(arquivo STRING, uf STRING, ano INT, ingested_at TIMESTAMP, {colunas}, sha256 STRING) USING DELTA")
     if "sha256" not in spark.table(TABELA).columns:
         spark.sql(f"ALTER TABLE {TABELA} ADD COLUMNS (sha256 STRING)")
 
@@ -44,7 +44,7 @@ def ler_ano(ano: int, sha256: str):
         arquivo.alias("arquivo"),
         F.regexp_extract(arquivo, r"^INMET_[A-Z]+_([A-Z]{2})_", 1).alias("uf"),
         F.lit(ano).alias("ano"),
-        F.current_timestamp().alias("ingestao_em"),
+        F.current_timestamp().alias("ingested_at"),
         *COLUNAS,
         F.lit(sha256).alias("sha256"),
     )
