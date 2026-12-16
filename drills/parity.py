@@ -16,7 +16,7 @@ from core.transform import MEASURE_COLUMNS
 
 def gold_origin(outside: list[tuple[str, int]]) -> str:
     # Same order as silver: null the radiation above the limit and only then drop the row with no measure.
-    # Gold also removes the station-year outside its state (docs/adr/001).
+    # Gold also removes the station-year outside its state (docs/adr/001-border-tolerance.md).
     limit = load_station_year("silver")["workspace.silver.measurement"]["rules"]["radiacao_max_kjm2"]
     column_names = [f"CASE WHEN {c} <= {limit} THEN {c} END AS {c}" if c == "radiation_kj_m2" else c for c in MEASURE_COLUMNS]
     exclude = ", ".join(f"('{station_code}', {year})" for station_code, year in outside)
