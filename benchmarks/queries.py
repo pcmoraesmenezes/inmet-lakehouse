@@ -10,7 +10,7 @@ ORIGINS = {
                   "JOIN workspace.gold.dim_station e ON e.station_sk = m.station_sk"),
 }
 SCOPES = {"MG": "AND e.state = 'MG'", "BR": ""}
-HEADER = re.compile(r"^-- (Q\d): (.+?) \| consumidor: (.+)$", re.M)
+HEADER = re.compile(r"^-- (Q\d): (.+?) \| consumer: (.+)$", re.M)
 
 
 def read_suite(source_file: Path = SUITE_FILE) -> dict[str, dict]:
@@ -19,7 +19,7 @@ def read_suite(source_file: Path = SUITE_FILE) -> dict[str, dict]:
         header = HEADER.match(chunk_text)
         if header:
             sql = chunk_text[header.end():].strip().rstrip(";")
-            suite[header[1]] = {"question": header[2], "consumidor": header[3], "sql": sql}
+            suite[header[1]] = {"question": header[2], "consumer": header[3], "sql": sql}
     return suite
 
 
@@ -33,7 +33,7 @@ def renderizar(engine: str, scope: str, year: int = 2024, station: str = "A502")
     if engine == "lakehouse":
         blocks.append("SET TIME ZONE 'UTC';")
     for q, c in read_suite().items():
-        blocks.append(f"-- {q}: {c['question']} | consumidor: {c['consumidor']}\n"
+        blocks.append(f"-- {q}: {c['question']} | consumer: {c['consumer']}\n"
                       f"{build_query(c['sql'], engine, scope, year, station)};")
     return "\n\n".join(blocks) + "\n"
 

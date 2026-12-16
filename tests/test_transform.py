@@ -16,7 +16,7 @@ def read(year: int):
 
 
 @pytest.mark.parametrize("year, midnight_radiation", [(2018, None), (2019, None), (2024, "0")])
-def test_tres_versoes_do_arquivo_viram_os_mesmos_tipos(year, midnight_radiation):
+def test_three_file_versions_become_the_same_types(year, midnight_radiation):
     station, measurements = read(year)
     assert station[0] == "A502"
     assert station[7] == date(2002, 12, 5)
@@ -24,19 +24,19 @@ def test_tres_versoes_do_arquivo_viram_os_mesmos_tipos(year, midnight_radiation)
     assert measurements[0][RADIATION] == midnight_radiation
 
 
-def test_ausente_vira_nulo_e_virgula_decimal_vira_ponto():
+def test_missing_becomes_null_and_decimal_comma_becomes_point():
     _, measurements = read(2024)
     assert measurements[1][RADIATION] == ".4"
     assert measurements[0][WIND_FIELD] is None
     assert value("-9999") is None
 
 
-def test_formato_de_data_desconhecido_e_recusado():
+def test_unknown_date_format_is_rejected():
     with pytest.raises(ValueError):
         pick_format("01.01.2030", ("%Y-%m-%d", "%d/%m/%y"))
 
 
 @pytest.mark.parametrize("hour, period", [(9, "twilight"), (10, "day"), (20, "day"), (21, "twilight"),
                                            (23, "night"), (0, "night"), (8, "night")])
-def test_limites_do_periodo_do_dia(hour, period):
+def test_day_period_limits(hour, period):
     assert day_period(hour) == period

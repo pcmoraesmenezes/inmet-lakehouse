@@ -1,8 +1,8 @@
 layer: bronze
 tables:
   workspace.bronze.inmet_lines:
-    description: Todas as rows dos CSV do INMET como text, metadata e cabeçalho incluídos, sem convert nada.
-    grain: uma row por row de source_file CSV
+    description: Every line of the INMET CSV files as text, metadata and header included, nothing converted.
+    grain: one row per line of a CSV file
     partition: year
     freshness: manifest_years
     columns:

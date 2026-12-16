@@ -46,7 +46,7 @@ CREATE TABLE dw.measurement_2024 PARTITION OF dw.measurement FOR VALUES FROM ('2
 CREATE TABLE dw.measurement_2025 PARTITION OF dw.measurement FOR VALUES FROM ('2025-01-01') TO ('2026-01-01');
 CREATE TABLE dw.measurement_other PARTITION OF dw.measurement DEFAULT;
 
--- Índice comum na data: a carga grava uma estação por vez, e o BRIN não se mostrou útil nessa ordem física.
+-- Plain index on the date: the load writes one station at a time, and BRIN was not useful in that physical order.
 CREATE INDEX measurement_time_idx ON dw.measurement (observed_at_utc);
 
 CREATE TABLE dw.load (

@@ -4,12 +4,12 @@ from core.transform import MEASURE_COLUMNS
 MEASUREMENTS = {"silver": "workspace.silver.measurement", "gold": "workspace.gold.fact_measurement_hourly"}
 
 
-def test_contratos_bem_formados():
+def test_contracts_are_well_formed():
     error_list = [error for layer in LAYERS for table_name, contract in load_station_year(layer).items() for error in problems(table_name, contract)]
     assert error_list == []
 
 
-def test_medidas_da_prata_e_da_ouro_sao_as_do_etl_com_a_mesma_unidade():
+def test_silver_and_gold_measures_match_the_etl_with_the_same_unit():
     units = {}
     for layer, table_name in MEASUREMENTS.items():
         column_names = {c["name"]: c for c in load_station_year(layer)[table_name]["columns"]}
@@ -19,6 +19,6 @@ def test_medidas_da_prata_e_da_ouro_sao_as_do_etl_com_a_mesma_unidade():
     assert units["silver"] == units["gold"]
 
 
-def test_problemas_acusa_chave_que_aceita_nulo():
+def test_nullable_key_is_reported():
     contract = {"key": ["station_code"], "columns": [{"name": "station_code", "type": "string", "nullable": True}]}
     assert problems("t", contract) == ["t.station_code: is in the key or partition and accepts null"]

@@ -7,7 +7,7 @@ def station(station_code: str, value_sum: str, divisor: int, value: str) -> tupl
     return (station_code, "name", "MG", "SE", -19.0, -44.0, Decimal(value_sum), divisor, Decimal(value))
 
 
-def test_hash_do_mapa_usa_soma_e_divisor_e_ignora_o_valor_arredondado():
+def test_map_hash_uses_sum_and_divisor_and_ignores_the_rounded_value():
     a = station("A502", "10.0", 3, "3.333333")
     b = station("A503", "5.0", 2, "2.5")
     assert map_fingerprint([a, b]) == map_fingerprint([b, station("A502", "10.00", 3, "3.3333333333")])

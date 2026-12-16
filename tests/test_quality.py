@@ -11,7 +11,7 @@ def passes(rule: str, column: str, value) -> bool:
 
 
 @pytest.mark.parametrize("column", MEASURE_COLUMNS)
-def test_faixa_aceita_ausente_e_bordas_e_recusa_fora(column):
+def test_range_accepts_missing_and_edges_and_rejects_outside(column):
     rule, (minimum, maximum) = RULES[f"faixa_{column}"], limits_of(column)
     assert all(passes(rule, column, v) for v in (None, minimum, maximum))
     assert not passes(rule, column, minimum - 0.1)
@@ -19,5 +19,5 @@ def test_faixa_aceita_ausente_e_bordas_e_recusa_fora(column):
 
 
 @pytest.mark.parametrize("station_code", [None, ""])
-def test_linha_sem_codigo_de_estacao_e_recusada(station_code):
+def test_row_without_station_code_is_rejected(station_code):
     assert not passes(RULES["without_code"], "station_code", station_code)

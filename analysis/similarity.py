@@ -1,6 +1,6 @@
 """How alike two INMET stations are as distance grows, without the daily and seasonal cycle.
 
-Reads the tuned Postgres. Usage: PG_DB=inmet_br_tuned uv run --group analise --env-file .env python -m analysis.similarity
+Reads the tuned Postgres. Usage: PG_DB=inmet_br_tuned uv run --group analysis --env-file .env python -m analysis.similarity
 """
 import io
 import json
@@ -15,7 +15,7 @@ YEAR = 2024
 KM_BANDS = [0, 25, 50, 75, 100, 150, 200]
 COMMON_HOURS = 2000
 COMMON_DAYS = 180
-OUTPUT = Path(__file__).resolve().parent.parent / "benchmarks" / "results" / f"semelhanca_estacoes_{YEAR}.json"
+OUTPUT = Path(__file__).resolve().parent.parent / "benchmarks" / "results" / f"station_similarity_{YEAR}.json"
 
 
 def without_cycle(frame: pd.DataFrame) -> pd.DataFrame:

@@ -184,7 +184,7 @@ dependencies = [
 ]
 
 [package.dev-dependencies]
-analise = [
+analysis = [
     { name = "matplotlib" },
     { name = "numpy" },
     { name = "pandas" },
@@ -200,7 +200,7 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
-analise = [
+analysis = [
     { name = "matplotlib", specifier = ">=3.11.2" },
     { name = "numpy", specifier = ">=2.5.4" },
     { name = "pandas", specifier = ">=3.1.0" },

@@ -6,7 +6,7 @@ The source is public: INMET publishes one zip per year with one CSV per station.
 
 ## The two architectures
 
-**Rigid warehouse** (`warehouse/`, `core/`, `docker-compose.yml`): PostgreSQL 16, a fixed schema, and a batch ETL that deletes and reloads one station-year at a time. A cron job inside a container delivers one year every two minutes to simulate the yearly publication. Every run is recorded in `dw.carga` and every delivery in `dw.entrega`.
+**Rigid warehouse** (`warehouse/`, `core/`, `docker-compose.yml`): PostgreSQL 16, a fixed schema, and a batch ETL that deletes and reloads one station-year at a time. A cron job inside a container delivers one year every two minutes to simulate the yearly publication. Every run is recorded in `dw.load` and every delivery in `dw.delivery`.
 
 **Lakehouse** (`pipelines/`): Delta tables on Databricks Free Edition, in medallion layers.
 
@@ -22,7 +22,7 @@ Each layer reconciles against the previous one by year (row counts, duplicates, 
 ## What the data showed
 
 - Three file layouts: 2016 to 2018 (`2016-01-01`, `00:00`, missing as `-9999`), 2019 (`2019/01/01`, `0000 UTC`, missing as an empty field), 2020 to 2025 (same as 2019, radiation unit spelled differently). The bronze layer absorbs all three unchanged. The rigid ETL failed on the first 2019 file.
-- Station S122 is labelled MG but sits at latitude 3.4 and longitude -59.8. It stays in silver with `em_mg = false` and is filtered out in gold.
+- Station S122 is labelled MG but sits at latitude 3.4 and longitude -59.8. It stays in silver with `in_state = false` and is filtered out in gold.
 - INMET revised the altitude of 56 of 67 stations between 2018 and 2019 (median 8 m, largest 381 m), and the position of 9 stations by more than 1 km. A station dimension without history silently rewrites the past.
 - Solar radiation is missing in 94% of night hours by design. Apart from radiation, missing values range from 3.5% (2019) to 17.2% (2021).
 - 286 radiation values exceed 5,000 kJ/m2 per hour, above the top-of-atmosphere limit, and are set to null.
@@ -62,7 +62,7 @@ uv run --env-file .env python -m warehouse.run --year 2016
 
 `docker compose up -d etl` starts the simulation: a container that delivers one year every two minutes into a second database, `inmet_sim`, created with `warehouse/sql/schema.sql` plus the delivery ledger in `warehouse/sql/simulation.sql`. Raw CSVs go in `work/csv_mg/<year>/` and are not versioned.
 
-Lakehouse: add the repository as a Git folder in Databricks, download the zips into the volume with `ingest/download_inmet.py`, then run `pipelines/bronze/inmet_lines.py`, which extracts one year at a time, loads the whole country into `inmet_lines` and checks it against `analysis/expected_bronze_br.py`, a count taken straight from the zips. `03_analise_bronze.py`, `04_prata.py`, `05_ouro.py` and `06_medir_lakehouse.py` read `inmet_lines`, the MG-only table. Every layer is safe to rerun: loads replace one year at a time.
+Lakehouse: add the repository as a Git folder in Databricks, download the zips into the volume with `ingest/download_inmet.py`, then run `pipelines/bronze/inmet_lines.py`, which extracts one year at a time, loads the whole country into `inmet_lines` and checks it against `analysis/expected_bronze_br.py`, a count taken straight from the zips. `pipelines/silver/measurement.py` and `pipelines/gold/star_schema.py` build the next layers. Run `pipelines/setup.sql` once to create the schemas. Every layer is safe to rerun: loads replace one year at a time.
 
 Silver publishes only rows that pass the rules in `core/quality.py`, which are also Delta `CHECK` constraints on `measurement`. Rejected rows go to `quarantine` with the names of the broken rules, and a year with more than 1% rejected is not published.
 
@@ -70,13 +70,17 @@ Before loading, `core/intake.py` refuses a delivery with unexpected columns, unr
 
 `ingest/download_ons.py` downloads the hourly generation per plant published by ONS (2016 to 2024, Parquet) into the same volume, with its own manifest.
 
-`ingest/download_curtailment.py` downloads the ONS curtailment data (wind from October 2021, solar from April 2024, both to December 2024), and `pipelines/bronze/ons_curtailment.py` and `23_ons_corte_prata.py` load it at its half-hour grain, with the limit, the reference generation, the energy not generated and the reason. `pipelines/gold/plant_performance.py` joins generation, the matched station and curtailment into one row per plant or plant group and hour. Curtailment is null where ONS publishes none, which means unknown rather than zero. INMET stamps the end of the measured hour and ONS the start, so weather is shifted by one hour. `dashboards/curtailment_review.py` prints the curtailed share by state and by hour of day. `dashboards/curtailment_queries.py` prints and runs the four queries behind the curtailment dashboard.
+`ingest/download_curtailment.py` downloads the ONS curtailment data (wind from October 2021, solar from April 2024, both to December 2024), and `pipelines/bronze/ons_curtailment.py` and `pipelines/silver/ons_curtailment.py` load it at its half-hour grain, with the limit, the reference generation, the energy not generated and the reason. `pipelines/gold/plant_performance.py` joins generation, the matched station and curtailment into one row per plant or plant group and hour. Curtailment is null where ONS publishes none, which means unknown rather than zero. INMET stamps the end of the measured hour and ONS the start, so weather is shifted by one hour. `dashboards/curtailment_review.py` prints the curtailed share by state and by hour of day. `dashboards/curtailment_queries.py` prints and runs the four queries behind the curtailment dashboard.
 
 `pipelines/gold/forecast_features.py` builds the day-ahead features per plant or plant group and hour, using nothing newer than 24 hours before the target, and `pipelines/ml/forecast.py` trains gradient boosted trees on 2022 and 2023 and scores 2024 against persistence (same hour yesterday), on hours known not to be curtailed. Curtailment is unknown for solar before April 2024, so some curtailed solar hours remain in training.
 
-`ingest/download_siga.py` downloads the ANEEL registry of generation plants (SIGA, ODbL licence), used to locate the plants behind the ONS generation. `pipelines/silver/ons_plant_location.py` links them: a location is known for 95% of the wind energy and 52% of the solar energy from 2016 to 2024, and the rest of the solar is state-level aggregates of small and rooftop plants, which have no location.\n\nEach plant or plant group is matched, year by year, to the nearest INMET station with data within 100 km. How well a station stands for another point was measured between pairs of stations in 2024, with the daily and seasonal cycle removed (`analysis/similarity.py`): daily radiation correlates 0.90 under 25 km and 0.78 at 75 to 100 km, while hourly wind correlates only 0.39 even under 25 km, so station wind is a weak stand-in for the wind at a wind farm at any distance.
+`ingest/download_siga.py` downloads the ANEEL registry of generation plants (SIGA, ODbL licence), used to locate the plants behind the ONS generation. `pipelines/silver/ons_plant_location.py` links them: a location is known for 95% of the wind energy and 52% of the solar energy from 2016 to 2024, and the rest of the solar is state-level aggregates of small and rooftop plants, which have no location.
+
+Each plant or plant group is matched, year by year, to the nearest INMET station with data within 100 km. How well a station stands for another point was measured between pairs of stations in 2024, with the daily and seasonal cycle removed (`analysis/similarity.py`): daily radiation correlates 0.90 under 25 km and 0.78 at 75 to 100 km, while hourly wind correlates only 0.39 even under 25 km, so station wind is a weak stand-in for the wind at a wind farm at any distance.
 
 `pipelines/jobs/incremental.py` runs bronze, silver and gold only for the years whose zip differs from the last successful run in `workspace.ops.run_log`. Years passed as arguments are reloaded anyway. On Free Edition the full load of the ten years took 1,661 s and reloading one year took 246 s (one run each).
+
+Data and databases created before the English names: run `pipelines/jobs/rename_manifest_keys.py` once on Databricks, and `warehouse/sql/rename_to_english.sql` once per Postgres database.
 
 ## Limitations
 

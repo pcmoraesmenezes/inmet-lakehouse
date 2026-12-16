@@ -1,7 +1,7 @@
 [project]
 name = "inmet-lakehouse"
 version = "0.1.0"
-description = "Add your description here"
+description = "Weather and generation data on a rigid warehouse and on a Delta lakehouse"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
@@ -10,7 +10,7 @@ dependencies = [
 ]
 
 [dependency-groups]
-analise = [
+analysis = [
     "matplotlib>=3.11.2",
     "numpy>=2.5.4",
     "pandas>=3.1.0",

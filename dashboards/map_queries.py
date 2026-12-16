@@ -28,10 +28,10 @@ class MapSpec:
 
 
 MAPS = (
-    MapSpec("01_sol.png", "Where does the sun shine most in Brazil?", "darker, more sun", "kWh per m²\nper day",
+    MapSpec("01_solar.png", "Where does the sun shine most in Brazil?", "darker, more sun", "kWh per m²\nper day",
          "m.radiation_kj_m2", f"COUNT(CASE WHEN m.radiation_kj_m2 > 0 THEN 1 END) >= {SUN_HOURS_OF_FULL_DAY}",
          f"COUNT(*) * {KJ_PER_KWH}", 3, ("#fbd9ae", "#e8871e", "#a34a06", "#4a1c02")),
-    MapSpec("02_vento.png", "Where is it windiest in Brazil?", "darker, more wind", "metres per\nsecond",
+    MapSpec("02_wind.png", "Where is it windiest in Brazil?", "darker, more wind", "metres per\nsecond",
          "m.wind_speed_ms", f"COUNT(m.wind_speed_ms) >= {WIND_HOURS_OF_FULL_DAY}",
          "SUM(hours)", 0.3, ("#cfe3f5", "#5b9bd5", "#1f5f99", "#08264a")),
 )

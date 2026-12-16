@@ -19,18 +19,18 @@ def problems(fault) -> list[str]:
     return inspect_delivery(fault({FILE_NAME: source_file()}).items())[0]
 
 
-def test_arquivo_bom_passa_e_entrega_os_dados_da_estacao():
+def test_good_file_passes_and_returns_station_data():
     found, stations = inspect_delivery({FILE_NAME: source_file()}.items())
     assert found == []
     assert (stations["A502"].alt, stations["A502"].rows) == (1168.76, 24)
 
 
-def test_falhas_de_arquivo_sao_recusadas():
+def test_file_faults_are_rejected():
     for fault in (faults.new_column, faults.new_date_format, faults.truncated_file, faults.station_under_another_name):
         assert problems(fault), fault.__name__
 
 
-def test_republicacao_acusa_altitude_estacao_ausente_e_linha_perdida():
+def test_republication_reports_altitude_missing_station_and_lost_row():
     published = inspect_delivery({FILE_NAME: source_file()}.items())[1]
     altered = inspect_delivery(faults.changed_altitude({FILE_NAME: source_file()}).items())[1]
     assert "altitude" in republication_problems(altered, published)[0]
@@ -39,7 +39,7 @@ def test_republicacao_acusa_altitude_estacao_ausente_e_linha_perdida():
     assert republication_problems(smallest, published) == ["A502: 24 rows published and 23 in the delivery"]
 
 
-def test_unidade_trocada_sai_da_razao_e_ano_normal_nao():
+def test_swapped_unit_leaves_the_ratio_and_a_normal_year_does_not():
     assert unit_problems({"wind_speed_ms": 2.1}, {"wind_speed_ms": 2.0}) == []
     assert unit_problems({"wind_speed_ms": 7.2}, {"wind_speed_ms": 2.0})
     assert unit_problems({"wind_speed_ms": None}, {"wind_speed_ms": 2.0})

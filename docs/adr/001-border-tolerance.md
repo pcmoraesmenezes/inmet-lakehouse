@@ -8,7 +8,7 @@ Each INMET file declares a state (UF) and the station coordinates. A station who
 
 ## Decision
 
-A station-year passes when its point is inside the boundary of the declared state or within 10 km of it (`geo.na_uf`, `geo.TOLERANCIA_FRONTEIRA_KM`). The others are flagged `in_state = false`, stay in silver and are left out of gold.
+A station-year passes when its point is inside the boundary of the declared state or within 10 km of it (`geo.is_in_state`, `geo.BORDER_TOLERANCE_KM`). The others are flagged `in_state = false`, stay in silver and are left out of gold.
 
 ## Evidence
 

@@ -1,6 +1,6 @@
 {
  "engine": "postgres",
- "database": "inmet_br_ajustado",
+ "database": "inmet_br_tuned",
  "scope": "BR",
  "year": 2024,
  "size_of": "6797 MB",
