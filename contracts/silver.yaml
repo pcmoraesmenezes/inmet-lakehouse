@@ -82,7 +82,7 @@ tabelas:
     particao: ano
     colunas:
       - {nome: observed_at_local, tipo: timestamp, nulo: false}
-      - {nome: id_subsistema, tipo: string, nulo: true}
+      - {nome: subsystem_id, tipo: string, nulo: true}
       - {nome: uf, tipo: string, nulo: true}
       - {nome: dispatch_mode, tipo: string, nulo: true}
       - {nome: tipo, tipo: string, nulo: true}

@@ -1,8 +1,12 @@
 """Bronze nacional: carrega todas as linhas dos CSV do Brasil, ano a ano, numa tabela Delta, sem converter nada."""
 import json
 import shutil
+import sys
 import time
 from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[2] if "__file__" in globals() else Path.cwd().parents[1]
+sys.path.insert(0, str(RAIZ))
 
 from pyspark.sql import SparkSession, functions as F
 from pyspark.sql.types import StringType, StructField, StructType
