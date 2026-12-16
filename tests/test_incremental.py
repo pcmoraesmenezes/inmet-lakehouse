@@ -1,4 +1,4 @@
-from etl.incremental import anos_pendentes
+from core.incremental import anos_pendentes
 
 MANIFESTO = {2023: {"sha256": "a"}, 2024: {"sha256": "b"}}
 

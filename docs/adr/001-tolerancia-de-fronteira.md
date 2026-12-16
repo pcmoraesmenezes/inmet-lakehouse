@@ -4,7 +4,7 @@ Date: 2026-11-18. Status: accepted.
 
 ## Context
 
-Each INMET file declares a state (UF) and the station coordinates. A station whose coordinates are far from its declared state is a data error: station S122 is labelled MG and sits in Roraima. The state boundaries come from Natural Earth 1:10m admin-1 (public domain), simplified to 0.01 degree (`analise/gerar_contornos.py`).
+Each INMET file declares a state (UF) and the station coordinates. A station whose coordinates are far from its declared state is a data error: station S122 is labelled MG and sits in Roraima. The state boundaries come from Natural Earth 1:10m admin-1 (public domain), simplified to 0.01 degree (`analysis/build_outlines.py`).
 
 ## Decision
 
@@ -23,4 +23,4 @@ All 5,747 station-year files, 2016 to 2025. With a strict inside-the-polygon tes
 
 ## Consequences
 
-The 25 legitimate stations stay in gold. Four stations (15 station-years) are excluded. A coastal station more than 10 km from the simplified boundary would be excluded by mistake, so `python3 -m analise.estacoes_fora_da_uf` lists every exclusion and should be read after each new year of data. Revisit the tolerance if the boundaries are replaced by finer geometry.
+The 25 legitimate stations stay in gold. Four stations (15 station-years) are excluded. A coastal station more than 10 km from the simplified boundary would be excluded by mistake, so `python3 -m analysis.stations_outside_state` lists every exclusion and should be read after each new year of data. Revisit the tolerance if the boundaries are replaced by finer geometry.
