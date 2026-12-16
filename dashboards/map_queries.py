@@ -37,7 +37,7 @@ MAPS = (
 )
 
 
-def sql_por_estacao(map_spec: MapSpec, engine: str, origin: str, year: int) -> str:
+def per_station_sql(map_spec: MapSpec, engine: str, origin: str, year: int) -> str:
     """Returns (station_code, name, state, region, latitude, longitude, sum, divisor, value) of stations with enough days."""
     station = "station_code, name, state, region, latitude, longitude"
     latitude, longitude = COORDINATES[engine]

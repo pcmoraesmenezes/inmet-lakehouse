@@ -15,8 +15,8 @@ TOLERANCE_DEGREES = 0.01
 
 
 def douglas_peucker(points: list[list[float]], tolerance: float) -> list[list[float]]:
-    manter = [False] * len(points)
-    manter[0] = manter[-1] = True
+    keep = [False] * len(points)
+    keep[0] = keep[-1] = True
     stacked = [(0, len(points) - 1)]
     while stacked:
         start_text, end = stacked.pop()
@@ -26,9 +26,9 @@ def douglas_peucker(points: list[list[float]], tolerance: float) -> list[list[fl
             if d > far:
                 far, index_size = d, i
         if index_size is not None and far > tolerance:
-            manter[index_size] = True
+            keep[index_size] = True
             stacked += [(start_text, index_size), (index_size, end)]
-    return [p for p, m in zip(points, manter) if m]
+    return [p for p, m in zip(points, keep) if m]
 
 
 def simplify_ring(ring: list[list[float]], tolerance: float) -> list[list[float]]:

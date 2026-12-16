@@ -17,7 +17,7 @@ from matplotlib.patches import Polygon
 from core import geo
 from analysis.stations_outside_state import outside_state
 from analysis.figures import COLORS, _sheet
-from dashboards.map_queries import MAPS, MapSpec, map_fingerprint, sql_por_estacao
+from dashboards.map_queries import MAPS, MapSpec, map_fingerprint, per_station_sql
 from drills.parity import gold_origin
 from warehouse.connection import open_connection
 
@@ -54,7 +54,7 @@ def main() -> int:
     OUTPUT.mkdir(exist_ok=True)
     with open_connection(autocommit=True) as con, con.cursor() as cur:
         for map_spec in MAPS:
-            cur.execute(sql_por_estacao(map_spec, "postgres", origin, year))
+            cur.execute(per_station_sql(map_spec, "postgres", origin, year))
             records = cur.fetchall()
             print(f"map_spec {map_spec.source_file} {map_fingerprint(records)}")
             column_names = ["station_code", "name", "state", "region", "lat", "lon", "value_sum", "divisor", "value"]

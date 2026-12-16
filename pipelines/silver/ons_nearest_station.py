@@ -66,7 +66,7 @@ def main() -> None:
         measures = pd.concat([proximity.nearest(points[points.plant_type == plant_type], all_rows[all_rows[measure] >= minimum])
                              for plant_type, measure in MEASURE_OF_TYPE.items()], ignore_index=True)
         if minimum == JOIN_DAYS:
-            table_name = proximity.juncao(measures, KM_LIMIT)
+            table_name = proximity.limit_join(measures, KM_LIMIT)
             write_output(table_name)
             print(f"\n{TABLE}: {len(table_name)} rows, {int(table_name.station.notna().sum())} with a station within {KM_LIMIT} km")
         print(f"\nstation with at least {minimum} days of data in the year")

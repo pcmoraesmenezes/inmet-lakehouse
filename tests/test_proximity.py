@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from core.geo import distance_km
-from core.proximity import coverage, distances_km, juncao, nearest, points_by_year
+from core.proximity import coverage, distances_km, limit_join, nearest, points_by_year
 
 
 def test_distance_matches_the_point_by_point_calculation():
@@ -31,7 +31,7 @@ def test_station_only_counts_in_a_year_with_data():
 def test_join_empties_the_station_beyond_the_limit():
     measures = pd.DataFrame({"plant_type": ["E"] * 3, "unit": ["a", "b", "c"], "year": [2020] * 3,
                             "station": ["X", "Y", None], "km": [100.0, 100.1, np.nan]})
-    table_name = juncao(measures, 100)
+    table_name = limit_join(measures, 100)
     assert list(table_name.station.isna()) == [False, True, True]
     assert table_name.km.isna().sum() == 2
 

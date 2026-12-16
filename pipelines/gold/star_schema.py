@@ -108,14 +108,14 @@ def load_fact(year: int) -> None:
 def check_year(year: int) -> bool:
     silver = spark.table(MEASUREMENT).filter(F.col("year") == year).join(valid_station_years(), ["station_code", "year"], "left_semi")
     fact = spark.table(FACT).filter(F.col("year") == year)
-    in_silver, no_fato = silver.count(), fact.count()
+    in_silver, fact_count = silver.count(), fact.count()
     duplicated = fact.groupBy("station_sk", "observed_at_utc").count().filter("count > 1").count()
     without_date = fact.join(spark.table(DIM_DATE), "date_sk", "left_anti").count()
     without_hour = fact.join(spark.table(DIM_HOUR), "hour_utc", "left_anti").count()
     counting = [F.count(c).alias(c) for c in MEASURE_COLUMNS]
     measures_match = silver.agg(*counting).first() == fact.agg(*counting).first()
-    ok = in_silver == no_fato and duplicated == 0 and without_date == 0 and without_hour == 0 and measures_match
-    print(f"{year}: silver of valid stations {in_silver}, fact {no_fato}, duplicated {duplicated}, without date {without_date}, "
+    ok = in_silver == fact_count and duplicated == 0 and without_date == 0 and without_hour == 0 and measures_match
+    print(f"{year}: silver of valid stations {in_silver}, fact {fact_count}, duplicated {duplicated}, without date {without_date}, "
           f"without hour {without_hour}, measure counts {'OK' if measures_match else 'DIFFERENT'}")
     return ok
 

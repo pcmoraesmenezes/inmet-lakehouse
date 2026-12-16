@@ -78,7 +78,7 @@ def type_change_with_reader(station_sk: int) -> None:
     _, rewrite = timed(lambda: spark.table(SCRATCH_COPY).withColumn("pressure_mb", F.col("pressure_mb").cast("float"))
                                .write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable(SCRATCH_COPY))
     thread.join()
-    print(f"ALTER COLUMN pressure_mb TYPE float, reescrevendo a table_name com cast: {rewrite:.2f} s")
+    print(f"ALTER COLUMN pressure_mb TYPE float, rewriting the table with a cast: {rewrite:.2f} s")
     print(f"  query for 1 station issued 1 s after the start waited {wait[0]:.2f} s")
 
 

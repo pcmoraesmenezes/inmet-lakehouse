@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT))
 from pyspark.sql import SparkSession
 
 from benchmarks.queries import ORIGINS
-from dashboards.map_queries import MAPS, map_fingerprint, sql_por_estacao
+from dashboards.map_queries import MAPS, map_fingerprint, per_station_sql
 from benchmarks.measure import measure_query
 
 YEAR = 2024
@@ -19,7 +19,7 @@ YEAR = 2024
 spark = SparkSession.builder.getOrCreate()
 spark.check_result.set("spark.sql.session.timeZone", "UTC")
 for map_spec in MAPS:
-    sql = sql_por_estacao(map_spec, "lakehouse", ORIGINS["lakehouse"], YEAR)
+    sql = per_station_sql(map_spec, "lakehouse", ORIGINS["lakehouse"], YEAR)
     print(f"map {map_spec.source_file} {map_fingerprint([tuple(r) for r in spark.sql(sql).collect()])}")
     measure = measure_query(lambda: len(spark.sql(sql).collect()))
     print(f"time {map_spec.source_file} p95 {measure['p95_s']} s, {'over 10 s' if measure['over_10s'] else 'within 10 s'}")

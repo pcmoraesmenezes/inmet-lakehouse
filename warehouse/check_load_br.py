@@ -32,11 +32,11 @@ def main() -> None:
                 "SELECT count(*), count(*) FILTER (WHERE e.state = 'MG') FROM dw.measurement m JOIN dw.station e USING (station_code) "
                 "WHERE m.observed_at_utc >= make_date(%s, 1, 1) AND m.observed_at_utc < make_date(%s + 1, 1, 1)",
                 (year, year))
-            no_banco, mg_in_database = cur.fetchone()
-            ok = (no_banco, mg_in_database) == (rows, mg_rows)
+            database_count, mg_in_database = cur.fetchone()
+            ok = (database_count, mg_in_database) == (rows, mg_rows)
             failed |= not ok
-            total += no_banco
-            print(f"{year}: {'OK' if ok else 'DIFFERENT'} rows {no_banco}/{rows}, MG {mg_in_database}/{mg_rows}")
+            total += database_count
+            print(f"{year}: {'OK' if ok else 'DIFFERENT'} rows {database_count}/{rows}, MG {mg_in_database}/{mg_rows}")
         cur.execute("SELECT to_regclass('dw.measurement_other') IS NOT NULL")
         residual = 0
         if cur.fetchone()[0]:

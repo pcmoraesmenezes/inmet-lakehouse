@@ -38,7 +38,7 @@ def nearest(points: pd.DataFrame, stations: pd.DataFrame) -> pd.DataFrame:
     return points.assign(station=[c for c, _ in found], km=[k for _, k in found])
 
 
-def juncao(measures: pd.DataFrame, limit_km: float) -> pd.DataFrame:
+def limit_join(measures: pd.DataFrame, limit_km: float) -> pd.DataFrame:
     """One row per unit and year, with station and distance only when it is within the limit."""
     outside = ~(measures.km <= limit_km)
     table_name = measures[["plant_type", "unit", "year", "station", "km"]].copy()
