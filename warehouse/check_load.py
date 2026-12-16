@@ -1,4 +1,4 @@
-"""Confere a carga de um ano contra os CSV: linhas, estacoes e, por coluna, contagem e soma."""
+"""Checks the load of a year against the CSV files: rows, stations and, per column, count and sum."""
 import argparse
 import csv
 import sys
@@ -47,9 +47,9 @@ def main() -> None:
             dif = max((abs(a - b) / max(abs(a), 1e-9) for a, b in zip(csv_soma, db_soma)), default=0)
             ok = (csv_linhas, csv_est, csv_cont) == (db_linhas, db_est, db_cont) and dif < SUM_TOLERANCE
             falhou |= not ok
-            print(f"{year}: {'OK' if ok else 'DIVERGE'} linhas {db_linhas}/{csv_linhas}, estacoes {db_est}/{csv_est}, "
-                  f"contagens por coluna {'iguais' if csv_cont == db_cont else 'DIFERENTES'}, "
-                  f"maior diferenca relativa das somas {dif:.1e}")
+            print(f"{year}: {'OK' if ok else 'DIFFERENT'} rows {db_linhas}/{csv_linhas}, stations {db_est}/{csv_est}, "
+                  f"counts per column {'equal' if csv_cont == db_cont else 'DIFFERENT'}, "
+                  f"largest relative difference of the sums {dif:.1e}")
     sys.exit(1 if falhou else 0)
 
 

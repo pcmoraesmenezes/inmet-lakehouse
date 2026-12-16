@@ -1,4 +1,4 @@
-"""Distância entre onde a energia é gerada e a estação mais próxima que tinha dado no mesmo ano."""
+"""Distance between where energy is generated and the nearest station that had data in the same year."""
 import numpy as np
 import pandas as pd
 
@@ -12,19 +12,19 @@ def distances_km(lat: float, lon: float, lats: np.ndarray, lons: np.ndarray) -> 
 
 
 def points_by_year(geracao: pd.DataFrame, ligados: pd.DataFrame) -> pd.DataFrame:
-    """Acrescenta a cada unidade e ano a coordenada mediana das usinas vigentes naquele ano."""
+    """Adds to each unit and year the median coordinate of the plants active in that year."""
     com_local = ligados.loc[ligados.has_coordinates.eq(True), ["unidade", "inicio", "fim", "lat", "lon"]]
     pares = geracao[["unidade", "year"]].drop_duplicates().merge(com_local, on="unidade")
     inicio_ano = pd.to_datetime(pares.year.astype(str) + "-01-01")
     fim_ano = pd.to_datetime(pares.year.astype(str) + "-12-31")
     vigente = (pares.inicio.isna() | (pares.inicio <= fim_ano)) & (pares.fim.isna() | (pares.fim >= inicio_ano))
-    # Mediana: uma coordenada errada no cadastro arrastaria a media por centenas de quilometros.
+    # Median: one wrong coordinate in the registry would drag the mean by hundreds of kilometres.
     pontos = pares[vigente].groupby(["unidade", "year"])[["lat", "lon"]].median().reset_index()
     return geracao.merge(pontos, on=["unidade", "year"], how="left")
 
 
 def nearest(pontos: pd.DataFrame, estacoes: pd.DataFrame) -> pd.DataFrame:
-    """Para cada ponto, a estação do mesmo ano mais próxima e a distância; vazio quando não há."""
+    """For each point, the nearest station of the same year and the distance; empty when there is none."""
     por_ano = {year: (g.station_code.to_numpy(), g.lat.to_numpy(float), g.lon.to_numpy(float)) for year, g in estacoes.groupby("year")}
     achados = []
     for p in pontos.itertuples():
@@ -39,7 +39,7 @@ def nearest(pontos: pd.DataFrame, estacoes: pd.DataFrame) -> pd.DataFrame:
 
 
 def juncao(medidas: pd.DataFrame, limite_km: float) -> pd.DataFrame:
-    """Uma linha por unidade e ano, com a estação e a distância só quando ela está dentro do limite."""
+    """One row per unit and year, with station and distance only when it is within the limit."""
     fora = ~(medidas.km <= limite_km)
     tabela = medidas[["tipo", "unidade", "year", "estacao", "km"]].copy()
     tabela.loc[fora, "estacao"] = None
@@ -48,7 +48,7 @@ def juncao(medidas: pd.DataFrame, limite_km: float) -> pd.DataFrame:
 
 
 def cobertura(medidas: pd.DataFrame, limites: list[int]) -> pd.DataFrame:
-    """Percentual da energia de cada tipo com estação até cada limite."""
+    """Share of the energy of each type with a station within each limit."""
     total = medidas.groupby("tipo").mwh.sum()
     return pd.DataFrame({f"{limite} km": 100 * medidas[medidas.km <= limite].groupby("tipo").mwh.sum().reindex(total.index, fill_value=0) / total
                          for limite in limites}).round(1)

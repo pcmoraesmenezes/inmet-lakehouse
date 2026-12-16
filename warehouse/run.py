@@ -1,4 +1,4 @@
-"""Roda o ETL de um ou mais anos: transforma e carrega cada arquivo, registrando na carga."""
+"""Runs the ETL of one or more years: transforms and loads each file, recording it in the load table."""
 import argparse
 import time
 
@@ -39,8 +39,8 @@ def load_year(dw: psycopg.Connection, ctl: psycopg.Connection, year: int, arquiv
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--year", type=int, nargs="+", required=True)
-    parser.add_argument("--zip", action="store_true", help="le direto dos zips do raw, em vez de work/csv_mg")
-    parser.add_argument("--state", help="com --zip, so os arquivos desta UF")
+    parser.add_argument("--zip", action="store_true", help="read straight from the raw zips instead of work/csv_mg")
+    parser.add_argument("--state", help="with --zip, only the files of this state")
     args = parser.parse_args()
     with abrir() as dw, abrir(autocommit=True) as ctl:
         for year in args.year:
@@ -48,8 +48,8 @@ def main() -> None:
             arquivos, total = load_year(dw, ctl, year, read_from_zip(year, args.state) if args.zip else None)
             segundos = time.perf_counter() - inicio
             tamanho_mb = ctl.execute("SELECT pg_database_size(current_database()) / 1048576").fetchone()[0]
-            print(f"{year}: {arquivos} arquivos, {total} linhas, {segundos:.1f}s, {total / segundos:.0f} linhas/s, "
-                  f"banco com {tamanho_mb} MB", flush=True)
+            print(f"{year}: {arquivos} files, {total} rows, {segundos:.1f}s, {total / segundos:.0f} rows/s, "
+                  f"database with {tamanho_mb} MB", flush=True)
 
 
 if __name__ == "__main__":

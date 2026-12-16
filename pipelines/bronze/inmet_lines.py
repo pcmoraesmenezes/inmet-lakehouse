@@ -1,4 +1,4 @@
-"""Bronze nacional: carrega todas as linhas dos CSV do Brasil, ano a ano, numa tabela Delta, sem converter nada."""
+"""National bronze: loads every line of the Brazilian CSV files, year by year, into a Delta table, converting nothing."""
 import json
 import shutil
 import sys
@@ -21,7 +21,7 @@ YEARS = None
 UF = None
 COLUNAS = [f"c{i:02d}" for i in range(20)]
 SCHEMA = StructType([StructField(c, StringType(), True) for c in COLUNAS])
-# Valor que nunca aparece nos dados: sem ele o leitor trata campo vazio como nulo e a bronze perderia a diferenca entre vazio e ausente.
+# A value that never appears in the data: without it the reader treats an empty field as null and bronze would lose the difference.
 SENTINELA_NULO = "__sem_valor__"
 
 spark = SparkSession.builder.getOrCreate()
@@ -55,8 +55,8 @@ def ler_ano(year: int, sha256: str):
 
 
 def load_year(year: int, sha256: str, tentativas: int = 5, espera: int = 10) -> None:
-    # O FUSE do volume confirma a escrita antes de o arquivo estar no storage na nuvem: um CSV
-    # recem-extraido pode dar FAILED_READ_FILE nos executores. Espera e le o ano de novo ate propagar.
+    # The volume FUSE confirms a write before the file is in cloud storage: a freshly extracted CSV
+    # may give FAILED_READ_FILE on the executors. Wait and read the year again until it propagates.
     for tentativa in range(1, tentativas + 1):
         try:
             (ler_ano(year, sha256).write.format("delta").mode("overwrite")
@@ -65,8 +65,8 @@ def load_year(year: int, sha256: str, tentativas: int = 5, espera: int = 10) -> 
         except Exception as e:
             if tentativa == tentativas or "FAILED_READ_FILE" not in str(e):
                 raise
-            print(f"{year}: leitura ainda nao propagou (tentativa {tentativa}/{tentativas}); "
-                  f"nova leitura em {espera * tentativa}s")
+            print(f"{year}: read not propagated yet (attempt {tentativa}/{tentativas}); "
+                  f"reading again in {espera * tentativa}s")
             time.sleep(espera * tentativa)
 
 
@@ -85,19 +85,19 @@ def conferir_ano(year: int, gabarito: dict) -> bool:
     em_mg = tabela.filter(F.col("state") == "MG").count()
     nos_zips, mg_nos_zips = esperado(gabarito, year)
     ok = na_bronze == nos_csv == nos_zips and em_mg == mg_nos_zips
-    print(f"{year}: {na_bronze} linhas na bronze, {nos_csv} nos CSV, {nos_zips} nos zips, {arquivos} arquivos, "
-          f"MG {em_mg} contra {mg_nos_zips}, {'OK' if ok else 'DIVERGE'}")
+    print(f"{year}: {na_bronze} rows in bronze, {nos_csv} in the CSV files, {nos_zips} in the zips, {arquivos} files, "
+          f"MG {em_mg} against {mg_nos_zips}, {'OK' if ok else 'DIFFERENT'}")
     return ok
 
 
 def mostrar_cabecalhos(anos: list[int]) -> None:
-    print("\ncabecalhos como vieram, por ano:")
+    print("\nheaders as they arrived, per year:")
     (spark.table(TABELA).filter(F.col("year").isin(anos) & F.col("c00").isin("DATA (YYYY-MM-DD)", "Data"))
      .groupBy("year", "c00", "c01").count().orderBy("year").show(truncate=False))
 
 
 def rodar_ano(year: int, registro: dict, gabarito: dict) -> bool:
-    # A extracao pula arquivo de mesmo tamanho: sobra de um zip anterior passaria por atual.
+    # Extraction skips a file of the same size: a leftover from an older zip would pass as current.
     shutil.rmtree(f"{CSV_DIR}/{year}", ignore_errors=True)
     extract_zip.extract_year(Path(RAW), year, registro, Path(CSV_DIR), UF)
     load_year(year, registro["sha256"])
@@ -115,7 +115,7 @@ def main() -> None:
     resultados = [rodar_ano(year, manifesto[year], gabarito) for year in anos]
     mostrar_cabecalhos(anos)
     if not all(resultados):
-        raise SystemExit("a bronze diverge dos CSV ou dos zips em algum ano")
+        raise SystemExit("bronze differs from the CSV files or the zips in some year")
 
 
 if __name__ == "__main__":

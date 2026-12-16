@@ -1,4 +1,4 @@
-"""Grava a ligação entre a geração eólica e solar e o local das usinas, e mede quanto da energia ela cobre."""
+"""Writes the link between wind and solar generation and plant location, and measures how much energy it covers."""
 import json
 import sys
 from pathlib import Path
@@ -57,17 +57,17 @@ def main() -> None:
     gravar(ligados)
 
     distintas = ligados.drop_duplicates("ceg_core")
-    print(f"{len(ligados)} vínculos, {len(distintas)} usinas: {int(distintas.has_coordinates.sum())} com coordenada, "
-          f"{int(distintas.inside_state.sum())} dentro do estado declarado")
+    print(f"{len(ligados)} links, {len(distintas)} plants: {int(distintas.has_coordinates.sum())} with coordinates, "
+          f"{int(distintas.inside_state.sum())} inside the declared state")
     fora = distintas[distintas.has_coordinates & ~distintas.inside_state]
     print(fora[["siga_name", "siga_state", "lat", "lon"]].head(15).to_string(index=False))
 
     meses = plants.status_by_month(geracao, ligados)
     energia = meses.groupby(["tipo", "situacao"]).mwh.sum() / 1e6
     quadro = pd.DataFrame({"twh": energia.round(1), "do_tipo_pct": (100 * energia / energia.groupby(level=0).transform("sum")).round(1)})
-    print("\nenergia por situação da ligação:")
+    print("\nenergy by link status:")
     print(quadro.to_string())
-    print("\nmaior distância ao centro do conjunto, em km:")
+    print("\nlargest distance to the group centre, in km:")
     print(plants.spread_km(ligados).describe(percentiles=[0.5, 0.9, 0.99]).round(1).to_string())
 
 

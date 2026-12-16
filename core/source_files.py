@@ -1,4 +1,4 @@
-"""Extrai: abre os zips do raw e lê os CSV como texto bruto, sem interpretar nada."""
+"""Extract: opens the raw zips and reads the CSV files as raw text, without interpreting anything."""
 import csv
 import io
 import itertools
@@ -23,7 +23,7 @@ def extract_mg_csv() -> None:
             membros = [m for m in z.infolist() if "_MG_" in m.filename and not m.is_dir()]
             for m in membros:
                 (pasta / Path(m.filename).name).write_bytes(z.read(m))
-        print(f"{reg['year']}: {len(membros)} CSV de MG")
+        print(f"{reg['year']}: {len(membros)} MG CSV files")
 
 
 def list_files(year: int) -> list[Path]:
@@ -55,13 +55,13 @@ def _csv_from_zip(year: int, state: str | None = None):
 
 
 def read_from_zip(year: int, state: str | None = None):
-    """Devolve (nome do arquivo, (metadados, dados)) de cada CSV do ano, lido direto do zip."""
+    """Returns (file name, (metadata, data)) of each CSV of the year, read straight from the zip."""
     for name, texto in _csv_from_zip(year, state):
         yield name, separar(texto)
 
 
 def headers_from_zip(year: int):
-    """Devolve (nome do arquivo, metadados) de cada CSV do ano, lendo só as linhas de metadados."""
+    """Returns (file name, metadata) of each CSV of the year, reading only the metadata lines."""
     for name, texto in _csv_from_zip(year):
         yield name, [linha[1] for linha in itertools.islice(csv.reader(texto, delimiter=";"), METADATA_LINES)]
 

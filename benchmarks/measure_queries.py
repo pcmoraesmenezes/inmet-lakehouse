@@ -1,6 +1,6 @@
-"""Cronometra a suíte Q1 a Q8 no lakehouse: tempo de parede com o resultado coletado no driver.
+"""Times the Q1 to Q8 suite on the lakehouse: wall clock with the result collected on the driver.
 
-Roda como notebook. Imprime uma linha por consulta e, ao fim de cada escopo, o JSON para guardar em benchmarks/results/.
+Runs as a notebook. Prints one line per query and, at the end of each scope, the JSON to keep in benchmarks/results/.
 """
 import json
 import sys
@@ -23,7 +23,7 @@ spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 detalhe = spark.sql(f"DESCRIBE DETAIL {FATO}").first()
 linhas_fato = spark.table(FATO).count()
-print(f"fato: {linhas_fato} linhas, {detalhe.sizeInBytes / 1024 ** 2:.0f} MB em {detalhe.numFiles} arquivos")
+print(f"fact: {linhas_fato} rows, {detalhe.sizeInBytes / 1024 ** 2:.0f} MB in {detalhe.numFiles} files")
 
 for escopo in ESCOPOS:
     resultado = {"motor": "lakehouse", "banco": FATO, "escopo": escopo, "year": ANO, "linhas_fato": linhas_fato,
@@ -32,6 +32,6 @@ for escopo in ESCOPOS:
         sql = montar(consulta["sql"], "lakehouse", escopo, ANO)
         medida = medir_consulta(lambda: len(spark.sql(sql).collect()))
         resultado["consultas"][q] = medida
-        print(f"lakehouse {escopo} {q}: {medida['linhas']} linhas, {medida['execucoes']} execucoes, "
-              f"p50 {medida['p50_s']} s, p95 {medida['p95_s']} s, {'passa de 10 s' if medida['passa_de_10s'] else 'ate 10 s'}")
+        print(f"lakehouse {escopo} {q}: {medida['linhas']} rows, {medida['execucoes']} runs, "
+              f"p50 {medida['p50_s']} s, p95 {medida['p95_s']} s, {'over 10 s' if medida['passa_de_10s'] else 'within 10 s'}")
     print(json.dumps(resultado, ensure_ascii=False))

@@ -1,4 +1,4 @@
-"""Mede o DW rigido: tamanho, reprocessamento da menor unidade e consultas por dia."""
+"""Measures the rigid warehouse: size, reprocessing of the smallest unit and queries per day."""
 import re
 import time
 
@@ -27,7 +27,7 @@ def main() -> None:
                     "pg_size_pretty(pg_indexes_size('dw.medicao')), pg_size_pretty(pg_database_size(current_database())) "
                     "FROM dw.medicao")
         linhas, tabela, indice, banco = cur.fetchone()
-        print(f"medicao: {linhas} linhas, tabela {tabela}, indices {indice}, banco {banco}")
+        print(f"measurement: {linhas} rows, table {tabela}, indexes {indice}, database {banco}")
 
         arquivo = next((MG_CSV_DIR / str(ANO)).glob(f"*_{ESTACAO}_*.CSV"))
         tempos = []
@@ -35,7 +35,7 @@ def main() -> None:
             inicio = time.perf_counter()
             regravadas = processar(dw, ctl, ANO, arquivo)
             tempos.append(time.perf_counter() - inicio)
-        print(f"reprocessar {ESTACAO} de {ANO}, a menor unidade do ETL: {regravadas} linhas, "
+        print(f"reprocess {ESTACAO} of {ANO}, the smallest unit of the ETL: {regravadas} rows, "
               f"{', '.join(f'{t:.2f}s' for t in tempos)}")
 
         inicio = time.perf_counter()
@@ -43,11 +43,11 @@ def main() -> None:
                     (ESTACAO, DIA, DIA))
         apagadas = cur.rowcount
         dw.rollback()
-        print(f"DELETE de 1 dia da {ESTACAO} ({apagadas} linhas, descartado): {(time.perf_counter() - inicio) * 1000:.1f} ms")
+        print(f"DELETE of 1 day of {ESTACAO} ({apagadas} rows, discarded): {(time.perf_counter() - inicio) * 1000:.1f} ms")
 
-        print(f"consulta de 1 dia, todas as estacoes: {tempo_da_consulta(cur, CONSULTA_DIA, (DIA, DIA)):.1f} ms")
+        print(f"1 day query, all stations: {tempo_da_consulta(cur, CONSULTA_DIA, (DIA, DIA)):.1f} ms")
         por_estacao = CONSULTA_DIA + " AND station_code = %s"
-        print(f"consulta de 1 dia, 1 estacao: {tempo_da_consulta(cur, por_estacao, (DIA, DIA, ESTACAO)):.1f} ms")
+        print(f"1 day query, 1 station: {tempo_da_consulta(cur, por_estacao, (DIA, DIA, ESTACAO)):.1f} ms")
 
 
 if __name__ == "__main__":

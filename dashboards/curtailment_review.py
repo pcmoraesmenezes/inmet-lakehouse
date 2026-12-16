@@ -1,8 +1,8 @@
-"""Tabelas dos degraus do painel: onde e em que hora do dia se deixou de gerar."""
+"""Tables of the dashboard steps: where and at which hour of the day generation was lost."""
 from pyspark.sql import SparkSession, functions as F
 
 OURO = "workspace.gold.plant_performance"
-# Primeiro ano com corte publicado para o vento e para o sol.
+# First year with published curtailment for wind and for solar.
 ANO = 2024
 
 spark = SparkSession.builder.getOrCreate()
@@ -19,7 +19,7 @@ def degrau(quadro, coluna: str):
 
 
 def main() -> None:
-    # Só as horas em que o corte é conhecido entram no total possível.
+    # Only the hours in which curtailment is known enter the possible total.
     quadro = spark.table(OURO).filter((F.col("year") == ANO) & F.col("frustrada_mwmed").isNotNull())
     degrau(quadro, "state").show(60)
     degrau(quadro.withColumn("hora", F.hour("observed_at_local")), "hora").show(60)

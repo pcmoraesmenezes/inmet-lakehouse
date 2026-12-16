@@ -1,4 +1,4 @@
-"""Compara, por codigo de estacao, quais estacoes de MG existem em cada ano."""
+"""Compares, by station code, which MG stations exist in each year."""
 import re
 from pathlib import Path
 
@@ -14,7 +14,7 @@ def ler() -> tuple[dict[str, dict[int, tuple[str, str]]], dict[str, set[str]]]:
         for arq in pasta.glob("*"):
             m = NOME.fullmatch(arq.name)
             if not m:
-                print("nome fora do padrao:", year, arq.name)
+                print("name outside the pattern:", year, arq.name)
                 continue
             por_cod.setdefault(m["station_code"], {})[year] = (m["ini"], m["fim"])
             nomes.setdefault(m["station_code"], set()).add(m["name"])
@@ -25,8 +25,8 @@ def main() -> None:
     por_cod, nomes = ler()
     anos = sorted({a for v in por_cod.values() for a in v})
     print("estacoes distintas:", len(por_cod))
-    print("por ano:", {a: sum(a in v for v in por_cod.values()) for a in anos})
-    print("\nlinha do tempo (x = tem arquivo)  " + " ".join(str(a)[2:] for a in anos))
+    print("per year:", {a: sum(a in v for v in por_cod.values()) for a in anos})
+    print("\ntimeline (x = has a file)  " + " ".join(str(a)[2:] for a in anos))
     irregulares = []
     for station_code in sorted(por_cod, key=lambda c: (min(por_cod[c]), c)):
         presenca = por_cod[station_code]
@@ -37,10 +37,10 @@ def main() -> None:
         for a, (ini, fim) in presenca.items():
             if ini != f"01-01-{a}" or fim != f"31-12-{a}":
                 irregulares.append((station_code, a, ini, fim))
-    print("\ncobertura diferente do ano cheio:", len(irregulares), "arquivos")
+    print("\ncoverage different from a full year:", len(irregulares), "files")
     for r in irregulares[:12]:
         print("  ", r)
-    print("\ncodigo com mais de um nome:", {c: sorted(n) for c, n in nomes.items() if len(n) > 1})
+    print("\ncodes with more than one name:", {c: sorted(n) for c, n in nomes.items() if len(n) > 1})
 
 
 if __name__ == "__main__":

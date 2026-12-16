@@ -1,6 +1,6 @@
-"""Lado lake da rodada paralela: impressão digital de cada ano da ouro.
+"""Lake side of the parallel run: fingerprint of each gold year.
 
-Rodar no Databricks com ANOS ajustado. Copiar as linhas 'rodada' para um arquivo e passar a drills.parallel_run_postgres --lake.
+Run on Databricks with ANOS adjusted. Copy the 'run' lines to a file and pass it to drills.parallel_run_postgres --lake.
 """
 import sys
 from pathlib import Path
@@ -21,4 +21,4 @@ registros = spark.sql(
     f"SELECT d.station_code, f.year, count(*), {SUMS['lakehouse']} FROM {FATO} f JOIN {DIM_ESTACAO} d USING (station_sk) "
     f"WHERE f.year IN ({', '.join(map(str, YEARS))}) GROUP BY d.station_code, f.year").collect()
 for year, texto in resumo([tuple(r) for r in registros]).items():
-    print(f"rodada {year} {texto}")
+    print(f"run {year} {texto}")

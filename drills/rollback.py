@@ -1,6 +1,6 @@
-"""Ensaio de rollback: republica um ano do fato com o vento em km/h, volta pela versão do Delta e confere por hash.
+"""Rollback drill: republishes one year of the fact with wind in km/h, restores by Delta version and checks by hash.
 
-Altera a ouro de verdade enquanto roda. Se for interrompido, o comando impresso no começo desfaz.
+It changes the real gold table while running. If interrupted, the command printed at the start undoes it.
 """
 import sys
 import time
@@ -44,25 +44,25 @@ def main() -> None:
     tabela_antes, relatorio_antes = tabela_inteira(), relatorio()
     versao = spark.sql(f"DESCRIBE HISTORY {FATO} LIMIT 1").first()["version"]
     voltar = f"RESTORE TABLE {FATO} TO VERSION AS OF {versao}"
-    print(f"versao antes: {versao} | para desfazer na mao: {voltar}")
+    print(f"version before: {versao} | to undo by hand: {voltar}")
     try:
         republicar_com_erro()
         mudaram = sum(a != d for a, d in zip(relatorio_antes, relatorio()))
-        print(f"republicado com erro: {mudaram} de 12 relatorios mudaram")
+        print(f"republished with error: {mudaram} of 12 reports changed")
     finally:
         inicio = time.perf_counter()
         spark.sql(voltar)
         restaurar_s = time.perf_counter() - inicio
-        print(f"restaurado para a versao {versao} em {restaurar_s:.1f} s")
+        print(f"restored to version {versao} in {restaurar_s:.1f} s")
 
     tabela_igual, relatorio_igual = tabela_inteira() == tabela_antes, relatorio() == relatorio_antes
     total_s = time.perf_counter() - inicio
     aprovado = mudaram == 12 and tabela_igual and relatorio_igual and total_s < LIMITE_S
     print(f"rollback restaurar {restaurar_s:.1f} s | restaurar e conferir {total_s:.1f} s")
-    print(f"rollback tabela {'IGUAL' if tabela_igual else 'DIVERGE'} ({len(tabela_antes)} anos) | "
-          f"relatorios {'IGUAIS' if relatorio_igual else 'DIVERGEM'} | {'APROVADO' if aprovado else 'REPROVADO'}")
+    print(f"table rollback {'EQUAL' if tabela_igual else 'DIFFERENT'} ({len(tabela_antes)} years) | "
+          f"reports {'EQUAL' if relatorio_igual else 'DIFFERENT'} | {'PASSED' if aprovado else 'FAILED'}")
     if not aprovado:
-        raise SystemExit("o ensaio de rollback reprovou")
+        raise SystemExit("the rollback drill failed")
 
 
 if __name__ == "__main__":

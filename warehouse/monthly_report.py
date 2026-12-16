@@ -1,8 +1,8 @@
-"""Lado Postgres do relatório mensal: grava o CSV de cada mês do ano e imprime o hash.
+"""Postgres side of the monthly report: writes the CSV of each month of the year and prints the hash.
 
-Uso: PG_DB=inmet_br_ajustado python -m warehouse.monthly_report 2024 [--lake saida_do_lake.txt]
-Com --lake, compara com as linhas 'relatorio' impressas por analysis/monthly_report_lake.py e sai com 1 se algum mês
-divergir.
+Usage: PG_DB=inmet_br_tuned python -m warehouse.monthly_report 2024 [--lake lake_output.txt]
+With --lake, compares with the 'report' lines printed by analysis/monthly_report_lake.py and exits with 1 if any month
+differs.
 """
 import argparse
 import sys
@@ -26,7 +26,7 @@ def main() -> int:
     if args.lake:
         for texto in args.lake.read_text().splitlines():
             partes = texto.split()
-            if partes[:1] == ["relatorio"]:
+            if partes[:1] == ["report"]:
                 lake[partes[1]] = partes[2]
 
     origem = origem_da_ouro([(station_code, year) for (_, station_code, _), anos in fora_da_uf().items() for year, _ in anos])
@@ -40,11 +40,11 @@ def main() -> int:
             (SAIDA / f"{periodo}.csv").write_text(texto, encoding="utf-8")
             situacao = ""
             if args.lake:
-                situacao = " IGUAL" if lake.get(periodo) == impressao(texto) else " DIVERGE"
-                divergencias += situacao == " DIVERGE"
-            print(f"relatorio {periodo} {impressao(texto)}{situacao}", flush=True)
+                situacao = " EQUAL" if lake.get(periodo) == impressao(texto) else " DIFFERENT"
+                divergencias += situacao == " DIFFERENT"
+            print(f"report {periodo} {impressao(texto)}{situacao}", flush=True)
     if args.lake:
-        print(f"{divergencias} mês(es) com divergência")
+        print(f"{divergencias} month(s) differ")
     return 1 if divergencias else 0
 
 

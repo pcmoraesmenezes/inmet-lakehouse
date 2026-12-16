@@ -1,4 +1,4 @@
-"""Um tick do agendador: entrega ao DW o proximo ano de MG, simulando a publicacao anual do INMET."""
+"""One scheduler tick: delivers the next MG year to the warehouse, simulating the yearly INMET publication."""
 import sys
 import time
 from datetime import datetime
@@ -26,10 +26,10 @@ def main() -> int:
         try:
             arquivos, total = load_year(dw, ctl, year)
         except Exception as erro:
-            print(f"{agora} entrega de {year} falhou, tenta de novo no proximo tick: {type(erro).__name__}: {erro}")
+            print(f"{agora} delivery of {year} failed, will retry on the next tick: {type(erro).__name__}: {erro}")
             return 1
         ctl.execute("UPDATE dw.entrega SET concluida_em = now() WHERE year = %s", (year,))
-        print(f"{agora} entrega de {year} concluida: {arquivos} arquivos, {total} linhas, {time.perf_counter() - inicio:.1f}s")
+        print(f"{agora} delivery of {year} done: {arquivos} files, {total} rows, {time.perf_counter() - inicio:.1f}s")
     return 0
 
 

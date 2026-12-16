@@ -1,6 +1,6 @@
-"""Injeta as 8 falhas numa cópia de três estações reais e confere que cada uma é detectada e não chega à ouro.
+"""Injects the 8 faults into a copy of three real stations and checks each is detected and never reaches gold.
 
-Roda o pipeline de verdade apontado para o schema de teste; as tabelas de workspace.inmet não são tocadas.
+Runs the real pipeline pointed at the test schema; the production tables are not touched.
 """
 import hashlib
 import importlib.util
@@ -49,7 +49,7 @@ def amostra() -> dict[str, bytes]:
 
 
 def entregar(arquivos: dict[str, bytes], rotulo: str) -> None:
-    # O volume não aceita a escrita aleatória que o zip faz: monta no disco local e copia.
+    # The volume rejects the random writes a zip needs: build it on local disk and copy it.
     local = Path(f"/tmp/falhas_{rotulo}.zip")
     with zipfile.ZipFile(local, "w", zipfile.ZIP_DEFLATED) as z:
         for name, conteudo in arquivos.items():
@@ -79,7 +79,7 @@ def main() -> None:
         try:
             entregar(falha(bons), name)
         except intake.IntakeRejected as e:
-            como = f"ano recusado: {e}"
+            como = f"year rejected: {e}"
         else:
             reasons = spark.sql(f"SELECT reasons FROM {SCHEMA}.quarantine").collect()
             if reasons:
@@ -90,9 +90,9 @@ def main() -> None:
         else:
             limpa = agora == base
         resultado.append((name, bool(como), limpa))
-        print(f"\n{name}: {como or 'NAO DETECTADA'} | ouro {'sem a falha' if limpa else 'CONTAMINADA'}\n")
+        print(f"\n{name}: {como or 'NOT DETECTED'} | gold {'without the fault' if limpa else 'CONTAMINATED'}\n")
     detectadas, limpas = sum(d for _, d, _ in resultado), sum(l for _, _, l in resultado)
-    print(f"{detectadas} de {len(resultado)} detectadas, {len(resultado) - limpas} chegaram à ouro")
+    print(f"{detectadas} of {len(resultado)} detected, {len(resultado) - limpas} reached gold")
     if detectadas < len(resultado) or limpas < len(resultado):
         raise SystemExit("alguma falha passou")
 

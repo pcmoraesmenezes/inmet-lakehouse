@@ -1,4 +1,4 @@
-"""Baixa os zips anuais do INMET para o raw e registra cada download no manifesto."""
+"""Downloads the yearly INMET zips to raw and records each download in the manifest."""
 import hashlib
 import json
 import sys
@@ -25,7 +25,7 @@ def transferir(url: str, destino: Path) -> dict:
     tamanho = destino.stat().st_size
     if tamanho != esperado:
         destino.unlink()
-        raise RuntimeError(f"{url}: recebidos {tamanho} de {esperado} bytes")
+        raise RuntimeError(f"{url}: received {tamanho} of {esperado} bytes")
     return {"url": url, "bytes": tamanho, "sha256": sha.hexdigest(), "last_modified": ultima_mod}
 
 

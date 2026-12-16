@@ -1,7 +1,7 @@
-"""Confere a carga nacional no Postgres contra o gabarito dos zips: linhas por ano, linhas de MG e partição residual.
+"""Checks the national load in Postgres against the expected values of the zips: rows per year, MG rows and residual partition.
 
-O banco conferido é o de PG_DB. Cada CSV tem 9 linhas que não são medição (8 de metadados e o cabeçalho).
-Uso: PG_DB=inmet_br_rigido python -m warehouse.check_load_br
+The database checked is the one in PG_DB. Each CSV has 9 lines that are not measurements (8 of metadata and the header).
+Usage: PG_DB=inmet_br_rigid python -m warehouse.check_load_br
 """
 import json
 import sys
@@ -36,14 +36,14 @@ def main() -> None:
             ok = (no_banco, mg_no_banco) == (linhas, linhas_mg)
             falhou |= not ok
             total += no_banco
-            print(f"{year}: {'OK' if ok else 'DIVERGE'} linhas {no_banco}/{linhas}, MG {mg_no_banco}/{linhas_mg}")
+            print(f"{year}: {'OK' if ok else 'DIFFERENT'} rows {no_banco}/{linhas}, MG {mg_no_banco}/{linhas_mg}")
         cur.execute("SELECT to_regclass('dw.medicao_outros') IS NOT NULL")
         residual = 0
         if cur.fetchone()[0]:
             cur.execute("SELECT count(*) FROM dw.medicao_outros")
             residual = cur.fetchone()[0]
     falhou |= residual != 0
-    print(f"total {total}, partição residual com {residual} linhas")
+    print(f"total {total}, residual partition with {residual} rows")
     sys.exit(1 if falhou else 0)
 
 

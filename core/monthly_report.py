@@ -1,7 +1,7 @@
-"""Relatório mensal por UF: o mesmo SQL e o mesmo CSV no Postgres e no lake.
+"""Monthly report per state: the same SQL and the same CSV on Postgres and on the lake.
 
-As médias saem da soma em decimal exato dividida pela contagem, porque o AVG sobre o real do Postgres e o double do lake
-pode diferir na última casa. O sol é a energia por dia, que não muda quando a estação grava a noite como zero ou vazio.
+Means come from the exact decimal sum divided by the count, because AVG over the Postgres real and the lake double
+may differ in the last place. Sun is energy per day, which does not change when a station records night as zero or empty.
 """
 import csv
 import hashlib
@@ -11,14 +11,14 @@ from decimal import ROUND_HALF_EVEN, Decimal
 
 from core.fingerprint import sum_sql
 
-CABECALHO = ["UF", "Estações com medida", "Horas com vento medido", "Sol (kWh/m² por dia)", "Vento médio (m/s)"]
-# Um dia com menos horas de sol que isto está incompleto e puxaria a energia para baixo.
+CABECALHO = ["State", "Stations with measures", "Hours with measured wind", "Sun (kWh/m² per day)", "Mean wind (m/s)"]
+# A day with fewer sun hours than this is incomplete and would pull the energy down.
 SUN_HOURS_OF_FULL_DAY = 10
 KJ_PER_KWH = 3600
 
 
 def month_sql(motor: str, origem: str, year: int, mes: int) -> str:
-    """A origem já aplica as regras de linha da ouro, então estação sem nenhuma medida no mês não entra."""
+    """The source already applies the gold row rules, so a station with no measure in the month is left out."""
     inicio, fim = date(year, mes, 1), date(year + mes // 12, mes % 12 + 1, 1)
     completo = f"horas_sol >= {SUN_HOURS_OF_FULL_DAY}"
     por_dia = (f"SELECT e.state, e.station_code, CAST(m.observed_at_utc AS DATE) AS dia, "
@@ -38,7 +38,7 @@ def media(soma: Decimal | None, contagem: int, casas: str) -> str:
 
 
 def build_csv(registros: list[tuple]) -> str:
-    """Recebe (uf, estações, horas com vento, kJ/m² dos dias completos, dias completos, soma do vento)."""
+    """Takes (state, stations, hours with wind, kJ/m² of complete days, complete days, wind sum)."""
     saida = io.StringIO()
     escritor = csv.writer(saida, lineterminator="\n")
     escritor.writerow(CABECALHO)

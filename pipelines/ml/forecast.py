@@ -1,4 +1,4 @@
-"""Previsão de base em 2024: um modelo de árvores contra repetir a mesma hora de ontem."""
+"""Baseline forecast on 2024: a tree model against repeating the same hour of yesterday."""
 import sys
 from pathlib import Path
 
@@ -27,7 +27,7 @@ def do_tipo(tipo: str):
 
 
 def treino(tipo: str):
-    # Hora com corte sai; hora em que o corte é desconhecido fica, porque não há como separar.
+    # An hour with curtailment is left out; an hour where curtailment is unknown stays, as there is no way to tell.
     quadro = do_tipo(tipo).filter(F.col("year").isin(*ANOS_DE_TREINO) & (F.coalesce("limite_no_alvo", F.lit(0)) == 0))
     total = quadro.count()
     if total > LINHAS_DE_TREINO:
@@ -36,7 +36,7 @@ def treino(tipo: str):
 
 
 def teste(tipo: str):
-    # No teste só entra hora em que se sabe que não houve corte.
+    # Only hours known to be free of curtailment enter the test.
     return (do_tipo(tipo).filter((F.col("year") == ANO_DE_TESTE) & (F.col("limite_no_alvo") == 0))
             .select(*COLUNAS, CLIMA[tipo]).toPandas())
 
@@ -49,7 +49,7 @@ def avaliar(tipo: str):
         modelo.fit(passado[atributos].astype(float), passado.alvo)
         futuro[name] = modelo.predict(futuro[atributos].astype(float)).clip(min=0)
     futuro = futuro.rename(columns={"geracao_24h": "mesma_hora_de_ontem"})
-    print(f"\n{tipo}: treino com {len(passado)} horas, teste com {futuro.unidade.nunique()} usinas ou conjuntos")
+    print(f"\n{tipo}: training with {len(passado)} hours, test with {futuro.unidade.nunique()} plants or groups")
     resultado = mean_error(futuro, ["mesma_hora_de_ontem", "media_7_dias", *variantes])
     print(resultado.to_string(index=False))
     return resultado

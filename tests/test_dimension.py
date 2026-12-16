@@ -6,7 +6,7 @@ import pytest
 from core import geo
 from core.dimension import station_key, build_versions
 
-# 0,0003 grau de latitude são uns 33 m; 0,002 grau, uns 222 m.
+# 0.0003 degree of latitude is about 33 m; 0.002 degree, about 222 m.
 A502 = [(2016, -21.2289, 1155.0), (2017, -21.2286, 1160.0), (2019, -21.2289, 1168.76), (2021, -21.2269, 1168.76)]
 
 
@@ -42,5 +42,5 @@ def test_chave_recusa_codigo_fora_do_padrao():
 def test_coordenada_dentro_e_fora_da_uf():
     mg = geo.load_outlines()["MG"]
     assert geo.is_in_state(-43.7669, -21.2289, mg)
-    # S122, rotulada MG, fica em Roraima.
+    # S122, labelled MG, sits in Roraima.
     assert not geo.is_in_state(-59.82, 3.36, mg)

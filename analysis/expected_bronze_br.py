@@ -1,7 +1,7 @@
-"""Gabarito da bronze nacional: CSV e linhas não vazias por ano e por UF, contados direto dos zips.
+"""Expected values of the national bronze: CSV files and non empty lines per year and state, counted from the zips.
 
-A bronze guarda toda linha de texto de cada CSV, então o gabarito é o número de linhas não vazias.
-Uso: python3 analysis/expected_bronze_br.py
+Bronze keeps every text line of every CSV, so the expected value is the number of non empty lines.
+Usage: python3 analysis/expected_bronze_br.py
 """
 import json
 import re
@@ -46,12 +46,12 @@ def main() -> None:
         por_uf, fora = contar_ano(ROOT / registro["arquivo"])
         fora_do_padrao += fora
         gabarito[registro["year"]] = resumir(por_uf)
-        print(f"{registro['year']}: {gabarito[registro['year']]['csv']} CSV, {gabarito[registro['year']]['linhas']} linhas, "
-              f"MG {por_uf.get('MG', [0, 0])[0]} CSV e {por_uf.get('MG', [0, 0])[1]} linhas", flush=True)
+        print(f"{registro['year']}: {gabarito[registro['year']]['csv']} CSV, {gabarito[registro['year']]['linhas']} rows, "
+              f"MG {por_uf.get('MG', [0, 0])[0]} CSV and {por_uf.get('MG', [0, 0])[1]} rows", flush=True)
     SAIDA.write_text(json.dumps(gabarito, indent=1, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"total: {sum(g['csv'] for g in gabarito.values())} CSV, {sum(g['linhas'] for g in gabarito.values())} linhas, "
-          f"MG {sum(g['por_uf']['MG']['linhas'] for g in gabarito.values())} linhas")
-    print(f"fora do padrao de nome: {len(fora_do_padrao)} {fora_do_padrao[:5]}")
+    print(f"total: {sum(g['csv'] for g in gabarito.values())} CSV, {sum(g['linhas'] for g in gabarito.values())} rows, "
+          f"MG {sum(g['por_uf']['MG']['linhas'] for g in gabarito.values())} rows")
+    print(f"outside the name pattern: {len(fora_do_padrao)} {fora_do_padrao[:5]}")
 
 
 if __name__ == "__main__":

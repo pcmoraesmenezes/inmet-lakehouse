@@ -1,4 +1,4 @@
-"""Contornos das UFs, ponto dentro do contorno e distancia entre coordenadas, so com a biblioteca padrao."""
+"""State outlines, point inside an outline and distance between coordinates, with the standard library only."""
 import json
 import math
 from pathlib import Path
@@ -58,5 +58,5 @@ def distance_to_border_km(lon: float, lat: float, aneis: list[list[tuple[float, 
 
 
 def is_in_state(lon: float, lat: float, aneis: list[list[tuple[float, float]]]) -> bool:
-    # O contorno simplificado e a costa de 1:10m deixam estação litorânea ou de divisa alguns km fora do polígono.
+    # The simplified outline and the 1:10m coast leave coastal or border stations a few km outside the polygon.
     return dentro(lon, lat, aneis) or distance_to_border_km(lon, lat, aneis) <= BORDER_TOLERANCE_KM

@@ -1,6 +1,6 @@
-"""Cronometra a suíte Q1 a Q8 num banco Postgres: tempo de parede com o resultado inteiro trazido ao cliente.
+"""Times the Q1 to Q8 suite on a Postgres database: wall clock with the whole result brought to the client.
 
-Uso: PG_DB=inmet_br_ajustado python -m benchmarks.measure_engines BR
+Usage: PG_DB=inmet_br_tuned python -m benchmarks.measure_engines BR
 """
 import json
 import sys
@@ -41,9 +41,9 @@ def main() -> None:
 
             medida = medir_consulta(executar, (psycopg.errors.QueryCanceled,))
             resultado["consultas"][q] = medida
-            print(f"{banco} {escopo} {q}: {medida['linhas']} linhas, {medida['execucoes']} execucoes, "
+            print(f"{banco} {escopo} {q}: {medida['linhas']} rows, {medida['execucoes']} runs, "
                   f"p50 {medida.get('p50_s')} s, p95 {medida.get('p95_s')} s, "
-                  f"{'ESTOUROU ' + str(TIMEOUT_S) + ' s' if medida['estourou_timeout'] else 'passa de 10 s' if medida['passa_de_10s'] else 'ate 10 s'}",
+                  f"{'TIMED OUT ' + str(TIMEOUT_S) + ' s' if medida['estourou_timeout'] else 'over 10 s' if medida['passa_de_10s'] else 'within 10 s'}",
                   flush=True)
 
     SAIDA.mkdir(exist_ok=True)

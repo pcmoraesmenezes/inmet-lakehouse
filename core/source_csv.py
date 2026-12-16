@@ -1,9 +1,9 @@
-"""Descobre como ler um CSV de terceiro antes de carregar."""
+"""Finds out how to read a third party CSV before loading it."""
 import re
 
 
 def formato(conteudo: bytes) -> tuple[str, str]:
-    """Codificação e separador, pelo arquivo inteiro e pela primeira linha."""
+    """Encoding and separator, from the whole file and from the first line."""
     try:
         conteudo.decode("utf-8")
         codificacao = "UTF-8"
@@ -14,5 +14,5 @@ def formato(conteudo: bytes) -> tuple[str, str]:
 
 
 def delta_column_name(name: str) -> str:
-    # O Delta recusa estes caracteres em nome de coluna.
+    # Delta rejects these characters in a column name.
     return re.sub(r"[ ,;{}()\n\t=]+", "_", name.strip().lstrip("\ufeff"))

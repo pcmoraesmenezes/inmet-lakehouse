@@ -1,4 +1,4 @@
-"""Tabela de atributos para prever a geração de cada usina ou conjunto com um dia de antecedência."""
+"""Feature table to forecast the generation of each plant or group one day ahead."""
 from pyspark.sql import SparkSession, Window, functions as F
 
 OURO = "workspace.gold.plant_performance"
@@ -16,13 +16,13 @@ def instante():
 
 
 def atraso(coluna: str, horas: int):
-    # Janela por tempo e não por linha: hora que falta fica vazia em vez de puxar a anterior.
+    # Window by time and not by row: a missing hour stays empty instead of pulling the previous one.
     janela = Window.partitionBy(*UNIDADE).orderBy(instante()).rangeBetween(-horas * HORA, -horas * HORA)
     return F.max(coluna).over(janela)
 
 
 def montar():
-    # Nada com menos de 24 horas entra: a previsão é feita no fim da véspera.
+    # Nothing younger than 24 hours goes in: the forecast is made at the end of the day before.
     mesma_hora = (Window.partitionBy(*UNIDADE, F.hour("observed_at_utc")).orderBy(instante())
                   .rangeBetween(-7 * 24 * HORA, -24 * HORA))
     return (spark.table(OURO).filter(F.col("year") >= PRIMEIRO_ANO - 1).select(

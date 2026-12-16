@@ -1,6 +1,6 @@
-"""Roda bronze, prata e ouro só para os anos cujo zip mudou, e registra cada ano no log.
+"""Runs bronze, silver and gold only for the years whose zip changed, and records each year in the run log.
 
-Anos em FORCAR ou passados como argumento são refeitos mesmo sem mudança.
+Years in FORCAR or passed as arguments are redone even without a change.
 """
 import importlib.util
 import sys
@@ -22,9 +22,9 @@ from core.quality import RULES
 from core.transform import MEASURE_COLUMNS
 from ingest import extract_zip
 
-# Anos a refazer mesmo sem mudança, além dos passados como argumento.
+# Years to redo even without a change, besides the ones passed as arguments.
 FORCAR: tuple[int, ...] = ()
-# Anos em que a diferença para o publicado foi conferida e vale. Não dispensa a conferência dos arquivos.
+# Years whose difference to what is published was checked and is valid. It does not waive the file checks.
 ACEITAR: tuple[int, ...] = ()
 LOG = "workspace.ops.run_log"
 ESQUEMA_LOG = ("rodada STRING, year INT, sha256 STRING, linhas BIGINT, status STRING, erro STRING, "
@@ -34,7 +34,7 @@ spark = SparkSession.builder.getOrCreate()
 
 
 def etapa(arquivo: str):
-    # Um módulo novo a cada chamada: o teste de falhas troca as tabelas dele sem afetar o job.
+    # A new module on each call: the fault test swaps its tables without affecting the job.
     spec = importlib.util.spec_from_file_location(f"etapa_{Path(arquivo).parent.name}", FOLDER.parent / arquivo)
     modulo = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(modulo)
@@ -69,7 +69,7 @@ def publicadas(prata, year: int) -> dict:
 
 
 def medias_por_ano(df) -> list[dict]:
-    # Valor fora de faixa vai para a quarentena e não pode deslocar a média.
+    # An out of range value goes to quarantine and must not shift the mean.
     medias = [F.avg(F.when(F.expr(RULES[f"faixa_{c}"]), F.col(c))).alias(c) for c in MEASURE_COLUMNS]
     return [r.asDict() for r in df.groupBy("year").agg(*medias).collect()]
 
@@ -85,7 +85,7 @@ def recusar(problemas: list[str]) -> None:
     if problemas:
         for problema in problemas:
             print(f"recusado: {problema}")
-        raise intake.IntakeRejected(f"{len(problemas)} problema(s) na entrega; primeiro: {problemas[0]}")
+        raise intake.IntakeRejected(f"{len(problemas)} problem(s) in the delivery; first: {problemas[0]}")
 
 
 def carregar(anos: list[int], manifesto: dict, duracao: dict[int, float], modulos: tuple, aceitar: tuple = ()) -> None:
@@ -101,18 +101,18 @@ def carregar(anos: list[int], manifesto: dict, duracao: dict[int, float], modulo
     def na_bronze(year: int) -> None:
         por_uf, _ = expected_bronze_br.contar_ano(Path(bronze.RAW) / manifesto[year]["arquivo"])
         gabarito = {str(year): expected_bronze_br.resumir(por_uf)}
-        conferido(bronze.rodar_ano(year, manifesto[year], gabarito), f"bronze de {year}")
+        conferido(bronze.rodar_ano(year, manifesto[year], gabarito), f"bronze of {year}")
 
     def na_ouro(year: int) -> None:
         ouro.carregar_fato(year)
-        conferido(ouro.conferir_ano(year), f"ouro de {year}")
+        conferido(ouro.conferir_ano(year), f"gold of {year}")
 
     problemas = []
 
     def na_entrada(year: int) -> None:
         dos_arquivos, estacoes = intake.inspect_delivery(intake.read_zip(Path(bronze.RAW) / manifesto[year]["arquivo"]))
         problemas.extend(f"{year}: {p}" for p in dos_arquivos)
-        # Arquivo recusado fica de fora das estações lidas e pareceria estação sumida.
+        # A rejected file is left out of the stations read and would look like a vanished station.
         if year not in aceitar and not dos_arquivos:
             problemas.extend(f"{year}: {p}" for p in intake.republication_problems(estacoes, publicadas(prata, year)))
 
@@ -124,7 +124,7 @@ def carregar(anos: list[int], manifesto: dict, duracao: dict[int, float], modulo
     for year in anos:
         cronometrar(year, lambda: na_bronze(year))
 
-    # A referência é lida antes de a prata regravar qualquer ano.
+    # The reference is read before silver rewrites any year.
     referencia = referencia_publicada(prata)
     for year in anos:
         if year not in aceitar and referencia:
@@ -133,16 +133,16 @@ def carregar(anos: list[int], manifesto: dict, duracao: dict[int, float], modulo
     recusar(problemas)
 
     prata.gravar_estacoes()
-    conferido(prata.conferir_estacoes(), "estacoes da prata")
+    conferido(prata.conferir_estacoes(), "silver stations")
     prata.criar_tabela_medicao()
     for year in anos:
-        cronometrar(year, lambda: conferido(prata.conferir_ano(year, prata.load_year(year)), f"prata de {year}"))
+        cronometrar(year, lambda: conferido(prata.conferir_ano(year, prata.load_year(year)), f"silver of {year}"))
 
     ouro.gravar_dimensoes()
     ouro.criar_tabela_fato()
     for year in anos:
         cronometrar(year, lambda: na_ouro(year))
-    # Zip republicado pode mudar as versoes de uma estacao e soltar o fato de um ano que nao mudou.
+    # A republished zip may change the versions of a station and orphan the fact of a year that did not change.
     for year in ouro.anos_orfaos():
         na_ouro(year)
 
@@ -162,9 +162,9 @@ def main(forcar: tuple[int, ...] = ()) -> None:
     manifesto = extract_zip.read_manifest(Path("/Volumes/workspace/inmet/raw"))
     anos = pending_years(manifesto, aprovados(), forcar)
     if not anos:
-        print(f"nenhum ano mudou: nada a reprocessar ({time.monotonic() - inicio:.1f} s)")
+        print(f"no year changed: nothing to reprocess ({time.monotonic() - inicio:.1f} s)")
         return
-    print(f"anos a reprocessar: {anos}")
+    print(f"years to reprocess: {anos}")
     rodada = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     duracao = dict.fromkeys(anos, 0.0)
     try:
@@ -173,7 +173,7 @@ def main(forcar: tuple[int, ...] = ()) -> None:
         registrar(rodada, anos, manifesto, duracao, f"{type(e).__name__}: {e}"[:500])
         raise
     registrar(rodada, anos, manifesto, duracao, None)
-    print(f"rodada {rodada}: {len(anos)} ano(s) em {time.monotonic() - inicio:.0f} s")
+    print(f"run {rodada}: {len(anos)} year(s) in {time.monotonic() - inicio:.0f} s")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
-"""Baixa o cadastro de empreendimentos de geração da ANEEL (SIGA) para o raw e registra no manifesto.
+"""Downloads the ANEEL registry of generation projects (SIGA) to raw and records it in the manifest.
 
-Fonte: dados abertos da ANEEL, licença ODbL.
+Source: ANEEL open data, ODbL license.
 """
 import sys
 from pathlib import Path

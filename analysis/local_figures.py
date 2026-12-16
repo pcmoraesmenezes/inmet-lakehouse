@@ -1,4 +1,4 @@
-"""Mesma analise da bronze, calculada com pandas sobre os CSV locais, para testar as figuras e gerar o gabarito."""
+"""The same bronze analysis computed with pandas on the local CSV files, to test the figures and build expected values."""
 import sys
 from pathlib import Path
 
@@ -66,7 +66,7 @@ def agregados() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
                 ausentes.append(dict(year=year, variavel=c, linhas=linhas, ausentes=int(f)))
             v = np.concatenate(valores[c])
             if v.size == 0:
-                print(f"sem nenhum valor valido: {figures.NOMES[c]} em {year}")
+                print(f"no valid value at all: {figures.NOMES[c]} in {year}")
                 faixas.append(dict(year=year, variavel=c, minimo=np.nan, p01=np.nan, mediana=np.nan, p99=np.nan, maximo=np.nan))
                 continue
             p01, mediana, p99 = np.quantile(v, [0.01, 0.5, 0.99])
@@ -79,7 +79,7 @@ def main() -> None:
     est = estacoes()
     ausentes, faixas, temp = agregados()
     temp = temp.merge(est[["arquivo", "station_code", "alt"]], on="arquivo")
-    print("gabarito, % das celulas sem medida nas 16 medidas fora a radiacao:", figures.gabarito_ausentes(ausentes))
+    print("expected, % of cells without a measure in the 16 measures other than radiation:", figures.gabarito_ausentes(ausentes))
     print("1.", figures.figura_posicoes(est, str(SAIDA / "1_posicoes.png")))
     print("2.", figures.figura_deslocamentos(est, str(SAIDA / "2_deslocamentos.png")))
     print("3.", figures.figura_ausentes(ausentes, str(SAIDA / "3_ausentes.png")))

@@ -34,9 +34,9 @@ def test_republicacao_acusa_altitude_estacao_ausente_e_linha_perdida():
     publicada = inspect_delivery({NOME: arquivo()}.items())[1]
     alterada = inspect_delivery(faults.changed_altitude({NOME: arquivo()}).items())[1]
     assert "altitude" in republication_problems(alterada, publicada)[0]
-    assert republication_problems({}, publicada) == ["A502: publicada e ausente da entrega"]
+    assert republication_problems({}, publicada) == ["A502: published and missing from the delivery"]
     menor = {"A502": SimpleNamespace(**{**vars(publicada["A502"]), "linhas": 23})}
-    assert republication_problems(menor, publicada) == ["A502: 24 linhas publicadas e 23 na entrega"]
+    assert republication_problems(menor, publicada) == ["A502: 24 rows published and 23 in the delivery"]
 
 
 def test_unidade_trocada_sai_da_razao_e_ano_normal_nao():

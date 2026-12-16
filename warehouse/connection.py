@@ -1,4 +1,4 @@
-"""Conexao com o Postgres do DW, configurada por variaveis de ambiente."""
+"""Connection to the warehouse Postgres, configured by environment variables."""
 import os
 
 import psycopg

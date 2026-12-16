@@ -1,6 +1,6 @@
-"""Estraga de propósito uma cópia de arquivos reais, uma falha por vez. Recebe e devolve {nome: conteúdo}."""
+"""Damages a copy of real files on purpose, one fault at a time. Takes and returns {name: content}."""
 
-# Posição de cada medida na linha de dado.
+# Position of each measure in the data line.
 TEMPERATURE_FIELD, WIND_FIELD = 7, 18
 
 
@@ -39,7 +39,7 @@ def changed_altitude(arquivos: dict) -> dict:
 
 
 def swapped_unit(arquivos: dict) -> dict:
-    """Vento em km/h com o cabeçalho ainda dizendo m/s, em todos os arquivos."""
+    """Wind in km/h with the header still saying m/s, in every file."""
     def converter(linha: bytes) -> bytes:
         campos = linha.split(b";")
         if campos[WIND_FIELD] not in (b"", b"-9999"):
@@ -75,6 +75,6 @@ def out_of_range_value(arquivos: dict) -> dict:
     return _on_first_file(arquivos, mudar)
 
 
-# As que barram o ano vêm antes; a última é a única que tira uma linha da ouro.
+# The ones that block the year come first; the last one is the only one that removes a row from gold.
 FAULTS = [new_column, changed_altitude, swapped_unit, new_date_format, truncated_file,
           station_under_another_name, duplicated_line, out_of_range_value]

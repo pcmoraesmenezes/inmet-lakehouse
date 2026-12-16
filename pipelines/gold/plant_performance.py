@@ -1,4 +1,4 @@
-"""Ouro de performance: geração, clima da estação e corte, uma linha por usina ou conjunto e hora."""
+"""Performance gold: generation, station weather and curtailment, one row per plant or group and hour."""
 from pyspark.sql import SparkSession, functions as F
 
 GERACAO = "workspace.silver.ons_generation"
@@ -6,13 +6,13 @@ CORTE = "workspace.silver.ons_curtailment"
 JUNCAO = "workspace.silver.ons_nearest_station"
 MEDICAO = "workspace.silver.measurement"
 OURO = "workspace.gold.plant_performance"
-# O ONS publica no horário de Brasília e segue o horário de verão.
+# ONS publishes in Brasilia time and follows daylight saving.
 FUSO = "America/Sao_Paulo"
-# O INMET carimba o fim da hora medida e o ONS, o começo.
+# INMET stamps the end of the measured hour and ONS the beginning.
 HORAS_ATE_O_CARIMBO_DO_INMET = 1
 TIPO_DA_FONTE = {"eolica": "EOLIELÉTRICA", "solar": "FOTOVOLTAICA"}
 CHAVE = ["tipo", "unidade", "observed_at_local"]
-# O ONS trocou o código destes conjuntos, e a geração e o corte não trocaram nos mesmos meses.
+# ONS changed the code of these groups, and generation and curtailment did not change in the same months.
 CODIGO_ATUAL = {"BACLAX": "CJU_BACLA", "BACLA2X": "CJU_BACLA2", "BA4ECLA": "CJU_BA4ECLA"}
 
 spark = SparkSession.builder.getOrCreate()
@@ -24,7 +24,7 @@ def unidade():
 
 
 def geracao_por_hora():
-    # Linha sem ceg que não é conjunto soma usinas sem dizer quais, e não tem local.
+    # A row without CEG that is not a group adds plants without saying which, and has no location.
     com_local = F.col("ceg").isNotNull() | F.upper("usina").startswith("CONJ")
     return (spark.table(GERACAO).filter(F.col("tipo").isin(*TIPO_DA_FONTE.values()) & com_local)
             .groupBy("tipo", unidade().alias("unidade"), "observed_at_local", "year")
@@ -44,7 +44,7 @@ def corte_por_hora():
                  F.avg("generation_mw_avg").alias("geracao_no_corte_mwmed"),
                  F.avg("reference_mw_avg").alias("reference_mw_avg"),
                  F.avg(frustrada).alias("frustrada_mwmed"),
-                 # A razão da meia hora que mais perdeu; linha sem razão não concorre.
+                 # The reason of the half hour that lost most; a row without a reason does not compete.
                  F.max_by("razao", F.when(F.col("razao").isNotNull(), frustrada)).alias("razao")))
 
 
@@ -59,12 +59,12 @@ def com_estacao():
     return (geracao_por_hora()
             .withColumn("observed_at_utc", F.to_utc_timestamp("observed_at_local", FUSO))
             .join(spark.table(JUNCAO).select("tipo", "unidade", "year", "estacao", "km"), ["tipo", "unidade", "year"], "left")
-            # A estação foi escolhida pelo código da origem, então a troca vem depois dessa junção.
+            # The station was chosen by the source code, so the swap comes after this join.
             .replace(CODIGO_ATUAL, subset=["unidade"]))
 
 
 def montar():
-    # Sem linha no corte as colunas ficam nulas: é desconhecido, e não zero.
+    # Without a curtailment row the columns stay null: it is unknown, not zero.
     return (com_estacao()
             .join(clima(HORAS_ATE_O_CARIMBO_DO_INMET), ["estacao", "observed_at_utc"], "left")
             .join(corte_por_hora().drop("geracao_no_corte_mwmed"), CHAVE, "left"))
@@ -74,9 +74,9 @@ def conferir() -> bool:
     ouro = spark.table(OURO)
     esperado, gravado = geracao_por_hora().count(), ouro.count()
     repetidas = ouro.groupBy(*CHAVE).count().filter("count > 1").count()
-    print(f"{OURO}: {gravado} linhas, {esperado} horas de geração, {repetidas} repetidas")
+    print(f"{OURO}: {gravado} rows, {esperado} generation hours, {repetidas} repeated")
 
-    print("\ncorte sem hora de geração correspondente, e quanto o resto concorda:")
+    print("\ncurtailment without a matching generation hour, and how much the rest agrees:")
     (corte_por_hora().join(ouro.select(*CHAVE, "generation_mw_avg"), CHAVE, "left")
      .groupBy("tipo", F.year("observed_at_local").alias("year")).agg(
          F.count(F.lit(1)).alias("horas_no_corte"),
@@ -91,7 +91,7 @@ def resumo() -> None:
     conhecido = F.col("meias_horas_com_limite").isNotNull()
     gerada_com_corte = F.sum(F.when(conhecido, F.col("generation_mw_avg")))
     frustrada = F.sum("frustrada_mwmed")
-    print("energia por ano, com o corte só onde ele é conhecido:")
+    print("energy per year, with curtailment only where it is known:")
     (spark.table(OURO).groupBy("tipo", "year").agg(
         F.round(F.sum("generation_mw_avg") / 1e6, 1).alias("gerada_twh"),
         F.round(frustrada / 1e6, 2).alias("frustrada_twh"),
@@ -103,7 +103,7 @@ def resumo() -> None:
 
 
 def alinhamento() -> None:
-    """Correlação entre geração e clima, por usina, para cada deslocamento da hora do INMET."""
+    """Correlation between generation and weather, per plant, for each shift of the INMET hour."""
     base = com_estacao().filter(F.col("estacao").isNotNull())
     for horas in (0, 1, 2):
         pares = base.join(clima(horas), ["estacao", "observed_at_utc"])
@@ -113,7 +113,7 @@ def alinhamento() -> None:
                                          F.sum("generation_mw_avg").alias("mwh"))
                  .filter(F.col("r").isNotNull())
                  .agg((F.sum(F.col("r") * F.col("mwh")) / F.sum("mwh")).alias("r")).first().r)
-            print(f"{tipo}, INMET {horas} h depois do ONS: correlação {r:.3f}" if r is not None else f"{tipo}: sem pares")
+            print(f"{tipo}, INMET {horas} h after ONS: correlation {r:.3f}" if r is not None else f"{tipo}: no pairs")
 
 
 def main() -> None:
@@ -122,7 +122,7 @@ def main() -> None:
     resumo()
     alinhamento()
     if not ok:
-        raise SystemExit("a ouro de performance não fecha com a geração")
+        raise SystemExit("performance gold does not match generation")
 
 
 if __name__ == "__main__":

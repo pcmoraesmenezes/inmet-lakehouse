@@ -1,7 +1,7 @@
-"""Gabarito da prata e da ouro nacionais, contado direto dos zips: linhas por ano e linhas da dimensão.
+"""Expected values of the national silver and gold, counted from the zips: rows per year and dimension rows.
 
-Prata: linhas com ao menos uma medida válida, de qualquer estação. Ouro: as dessas linhas cuja estação passa em geo.na_uf.
-Uso: python3 -m analysis.expected_gold_br
+Silver: rows with at least one valid measure, from any station. Gold: those whose station passes geo.na_uf.
+Usage: python3 -m analysis.expected_gold_br
 """
 import json
 from pathlib import Path
@@ -50,14 +50,14 @@ def main() -> None:
                 estacoes.append(dict(station_code=station_code, year=year, name=name, state=state, region=region, lat=lat, lon=lon,
                                      alt=decimal(alt), founded_on=None))
         por_ano[year] = {"prata": prata, "fato": fato, "fato_mg": fato_mg}
-        print(f"{year}: prata {prata}, fato {fato}, fato de MG {fato_mg}", flush=True)
+        print(f"{year}: silver {prata}, fact {fato}, MG fact {fato_mg}", flush=True)
     dim = dimension.build_versions(pd.DataFrame(estacoes))
     resumo = {"linhas": len(dim), "estacoes": int(dim.station_code.nunique()), "linhas_mg": int((dim.state == "MG").sum()),
               "estacoes_com_mais_de_uma_versao": int((dim.groupby("station_code").size() > 1).sum())}
     SAIDA.write_text(json.dumps({"por_ano": por_ano, "dimensao": resumo}, indent=1) + "\n", encoding="utf-8")
     print(f"total: prata {sum(v['prata'] for v in por_ano.values())}, fato {sum(v['fato'] for v in por_ano.values())}, "
-          f"fato de MG {sum(v['fato_mg'] for v in por_ano.values())}")
-    print(f"dimensão: {resumo}")
+          f"MG fact {sum(v['fato_mg'] for v in por_ano.values())}")
+    print(f"dimension: {resumo}")
 
 
 if __name__ == "__main__":

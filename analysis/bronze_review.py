@@ -1,4 +1,4 @@
-"""Analise da bronze: cinco degraus, cada um com uma pergunta, uma figura e uma frase-resposta."""
+"""Bronze analysis: five steps, each with one question, one figure and one sentence that answers it."""
 import sys
 from pathlib import Path
 
@@ -89,8 +89,8 @@ def temperatura(est: pd.DataFrame) -> pd.DataFrame:
 
 def ficha(est: pd.DataFrame) -> None:
     total = spark.table(TABELA).filter(F.col("state") == "MG").count()
-    print(f"bronze: {figures.milhar(total)} linhas, {est.arquivo.nunique()} arquivos de estação e year, "
-          f"{est.station_code.nunique()} estações, {int(est.year.min())} a {int(est.year.max())}")
+    print(f"bronze: {figures.milhar(total)} rows, {est.arquivo.nunique()} station-year files, "
+          f"{est.station_code.nunique()} stations, {int(est.year.min())} to {int(est.year.max())}")
 
 
 def main(degraus: list[int]) -> None:
@@ -107,7 +107,7 @@ def main(degraus: list[int]) -> None:
         print("2.", figures.figura_deslocamentos(est, arquivo("2_deslocamentos.png")))
     if 3 in degraus:
         quadro = ausentes()
-        print("gabarito, % das celulas sem medida nas 16 medidas fora a radiacao:", figures.gabarito_ausentes(quadro))
+        print("expected, % of cells without a measure in the 16 measures other than radiation:", figures.gabarito_ausentes(quadro))
         print("3.", figures.figura_ausentes(quadro, arquivo("3_ausentes.png")))
     if 4 in degraus:
         print("4.", figures.figura_valores_tipicos(faixas(), arquivo("4_valores_tipicos.png")))

@@ -1,4 +1,4 @@
-"""Gabarito da ouro calculado dos CSV locais: linhas da dimensao e do fato por ano, para comparar com o Databricks."""
+"""Expected gold computed from the local CSV files: dimension and fact rows per year, to compare with Databricks."""
 import numpy as np
 import pandas as pd
 
@@ -37,10 +37,10 @@ def main() -> None:
     est = estacoes_em_mg()
     dim = dimension.build_versions(est[est.em_mg])
     versoes = dim.groupby("station_code").size()
-    print(f"dim_station: {len(dim)} linhas, {dim.station_code.nunique()} estacoes, {int((versoes > 1).sum())} com mais de uma versao "
+    print(f"dim_station: {len(dim)} rows, {dim.station_code.nunique()} stations, {int((versoes > 1).sum())} with more than one version "
           f"(limites {dimension.POSITION_LIMIT_M} m e {dimension.ALTITUDE_LIMIT_M} m)")
     por_ano = est[est.em_mg].groupby("year").arquivo.apply(lambda arqs: sum(linhas_da_prata(a) for a in arqs))
-    print("fato esperado por ano:", {int(a): int(n) for a, n in por_ano.items()}, "| total:", int(por_ano.sum()))
+    print("expected fact per year:", {int(a): int(n) for a, n in por_ano.items()}, "| total:", int(por_ano.sum()))
 
 
 if __name__ == "__main__":

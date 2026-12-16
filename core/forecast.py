@@ -1,9 +1,9 @@
-"""Erro de cada previsão de geração, sempre nas mesmas horas para todas."""
+"""Error of each generation forecast, always over the same hours for all of them."""
 import pandas as pd
 
 
 def mean_error(quadro: pd.DataFrame, previsoes: list[str]) -> pd.DataFrame:
-    """Erro absoluto médio em MW e quanto o erro somado representa da geração somada."""
+    """Mean absolute error in MW and the share that the summed error is of the summed generation."""
     comuns = quadro.dropna(subset=["alvo", *previsoes])
     erros = {name: (comuns[name] - comuns.alvo).abs() for name in previsoes}
     return pd.DataFrame([{"previsao": name, "erro_mw": round(erro.mean(), 2),

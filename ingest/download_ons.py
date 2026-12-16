@@ -1,7 +1,7 @@
-"""Baixa do ONS a geração horária por usina e a relação entre usinas e conjuntos, registrando cada arquivo no manifesto.
+"""Downloads hourly generation per plant and the plant to group relationship from ONS, recording each file in the manifest.
 
-Arquivo que não mudou na origem desde o último download é pulado, então rodar de novo retoma o que faltou.
-Anos passados como argumento limitam o download.
+A file unchanged at the source since the last download is skipped, so running again picks up what is missing.
+Years passed as arguments limit the download.
 """
 import sys
 from pathlib import Path
@@ -16,10 +16,10 @@ MANIFEST = RAW / "manifest.jsonl"
 PORTAL = "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/"
 BASE = PORTAL + "geracao_usina_2_ho/"
 RELATIONSHIP_URL = PORTAL + "usina_conjunto/RELACIONAMENTO_USINA_CONJUNTO.parquet"
-# Manifesto a parte: a bronze da geracao le tudo o que estiver no outro.
+# Separate manifest: the generation bronze reads everything listed in the other one.
 REGISTRY_MANIFEST = RAW / "manifest_cadastro.jsonl"
 YEARS = range(2016, 2025)
-# A partir deste ano o ONS publica um arquivo por mês.
+# From this year on ONS publishes one file per month.
 FIRST_MONTHLY_YEAR = 2022
 
 
@@ -34,7 +34,7 @@ def main(anos: list[int]) -> None:
     ja = baixados(MANIFEST)
     total = sum(download_if_changed(BASE + name, RAW, MANIFEST, ja, {"year": year}) for year in anos for name in nomes(year))
     total += download_if_changed(RELATIONSHIP_URL, RAW, REGISTRY_MANIFEST, baixados(REGISTRY_MANIFEST), {})
-    print(f"baixados nesta execução: {total / 1e6:.1f} MB")
+    print(f"downloaded in this run: {total / 1e6:.1f} MB")
 
 
 if __name__ == "__main__":

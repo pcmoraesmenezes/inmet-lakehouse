@@ -44,14 +44,14 @@ def test_conjunto_so_conta_quem_estava_vigente_no_mes():
     geracao = meses(("CJ1", None, True, "2020-01-01", 1.0), ("CJ1", None, True, "2022-01-01", 1.0))
     rel = relacao(("CJ1", "PCH.PH.MG.000008-6.01", "2019-01-01", None),
                   ("CJ1", "PCH.PH.MG.000009-4.01", "2021-01-01", None))
-    assert list(status_by_month(geracao, ligar(geracao, rel)).situacao) == ["ligada", "ligada em parte"]
+    assert list(status_by_month(geracao, ligar(geracao, rel)).situacao) == ["linked", "partly linked"]
 
 
 @pytest.mark.parametrize("linha, esperado", [
-    (("X", "PCH.PH.MG.000009-4.01", False, "2020-01-01", 1.0), "sem coordenada"),
-    (("X", "PCH.PH.MG.999999-0.01", False, "2020-01-01", 1.0), "sem coordenada"),
-    (("PQU_MG", None, False, "2020-01-01", 1.0), "agregado PQU"),
-    (("CJ9", None, True, "2020-01-01", 1.0), "sem usina vigente"),
+    (("X", "PCH.PH.MG.000009-4.01", False, "2020-01-01", 1.0), "no coordinates"),
+    (("X", "PCH.PH.MG.999999-0.01", False, "2020-01-01", 1.0), "no coordinates"),
+    (("PQU_MG", None, False, "2020-01-01", 1.0), "PQU aggregate"),
+    (("CJ9", None, True, "2020-01-01", 1.0), "no active plant"),
 ])
 def test_situacao_de_quem_nao_liga(linha, esperado):
     geracao = meses(linha, ("CJ1", None, True, "2020-01-01", 1.0))

@@ -1,4 +1,4 @@
-"""Mede o custo de mudar o schema da medicao, numa copia descartavel para nao tocar o baseline."""
+"""Measures the cost of changing the measurement schema, on a scratch copy so the baseline is not touched."""
 import threading
 import time
 
@@ -16,7 +16,7 @@ def medir(rotulo: str, ctl: psycopg.Connection, sql: str) -> float:
         ctl.execute(sql)
         resultado = f"{time.perf_counter() - inicio:.2f} s"
     except psycopg.Error as erro:
-        resultado = f"falhou em {time.perf_counter() - inicio:.2f} s: {str(erro).splitlines()[0]}"
+        resultado = f"failed in {time.perf_counter() - inicio:.2f} s: {str(erro).splitlines()[0]}"
     print(f"{rotulo}: {resultado}")
     return time.perf_counter() - inicio
 
@@ -47,13 +47,13 @@ def main() -> None:
     with abrir(autocommit=True) as ctl:
         ctl.execute(f"DROP TABLE IF EXISTS {COPIA}")
         try:
-            medir("copiar a medicao para a tabela de teste", ctl, f"CREATE TABLE {COPIA} (LIKE dw.medicao INCLUDING ALL)")
+            medir("copy the measurements to the test table", ctl, f"CREATE TABLE {COPIA} (LIKE dw.medicao INCLUDING ALL)")
             medir("  carregar a copia", ctl, f"INSERT INTO {COPIA} SELECT * FROM dw.medicao")
-            print(f"tamanho da copia: {tamanho(ctl)}")
-            medir("ADD COLUMN sensor_novo real (anula as linhas antigas)", ctl, f"ALTER TABLE {COPIA} ADD COLUMN sensor_novo real")
+            print(f"size of the copy: {tamanho(ctl)}")
+            medir("ADD COLUMN new_sensor real (nulls the old rows)", ctl, f"ALTER TABLE {COPIA} ADD COLUMN new_sensor real")
             medir("ADD COLUMN flag smallint NOT NULL DEFAULT 0", ctl, f"ALTER TABLE {COPIA} ADD COLUMN flag smallint NOT NULL DEFAULT 0")
             troca_de_tipo_com_leitor(ctl)
-            medir("ADD CONSTRAINT CHECK (precip_mm >= 0) validando as linhas", ctl,
+            medir("ADD CONSTRAINT CHECK (precip_mm >= 0) validating the rows", ctl,
                   f"ALTER TABLE {COPIA} ADD CONSTRAINT precip_nao_negativa CHECK (precip_mm >= 0)")
             antes = tamanho(ctl)
             medir("UPDATE sensor_novo = 0 em todas as linhas (preencher o historico)", ctl, f"UPDATE {COPIA} SET sensor_novo = 0")

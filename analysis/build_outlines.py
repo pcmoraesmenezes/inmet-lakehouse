@@ -1,7 +1,7 @@
-"""Gera core/data/state_outlines.geojson: o contorno externo das 27 UFs, simplificado em 0,01 grau.
+"""Builds core/data/state_outlines.geojson: the outer outline of the 27 states, simplified to 0.01 degree.
 
-Fonte: Natural Earth 1:10m admin-1 (domínio público), arquivo ne_10m_admin_1_states_provinces.geojson.
-Uso: python3 -m analysis.build_outlines CAMINHO_DO_ARQUIVO_DO_NATURAL_EARTH
+Source: Natural Earth 1:10m admin-1 (public domain), file ne_10m_admin_1_states_provinces.geojson.
+Usage: python3 -m analysis.build_outlines PATH_TO_THE_NATURAL_EARTH_FILE
 """
 import json
 import math
@@ -32,7 +32,7 @@ def douglas_peucker(pontos: list[list[float]], tolerancia: float) -> list[list[f
 
 
 def simplificar_anel(anel: list[list[float]], tolerancia: float) -> list[list[float]]:
-    # Um anel fechado tem extremos iguais; divide no ponto mais distante do início para a distância ao segmento fazer sentido.
+    # A closed ring has equal ends; split at the point farthest from the start so distance to segment makes sense.
     meio = max(range(len(anel)), key=lambda i: math.dist(anel[i], anel[0]))
     return douglas_peucker(anel[:meio + 1], tolerancia)[:-1] + douglas_peucker(anel[meio:], tolerancia)
 
@@ -48,7 +48,7 @@ def main(origem: str) -> None:
         aneis = [simplificar_anel(p[0], TOLERANCIA_GRAUS) for p in poligonos]
         ufs.append({"type": "Feature", "properties": {"state": f["properties"]["postal"], "name": f["properties"]["name"]},
                     "geometry": {"type": "MultiPolygon", "coordinates": [[a] for a in aneis if len(a) >= 4]}})
-    colecao = {"type": "FeatureCollection", "fonte": "Natural Earth 1:10m admin-1 (dominio publico), simplificado em 0,01 grau",
+    colecao = {"type": "FeatureCollection", "fonte": "Natural Earth 1:10m admin-1 (public domain), simplified to 0.01 degree",
                "features": sorted(ufs, key=lambda u: u["properties"]["state"])}
     SAIDA.write_text(json.dumps(colecao, separators=(",", ":")), encoding="utf-8")
     print(f"{len(ufs)} UFs, {sum(len(a) for u in ufs for p in u['geometry']['coordinates'] for a in p)} pontos, "

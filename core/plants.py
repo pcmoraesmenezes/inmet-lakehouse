@@ -1,9 +1,9 @@
-"""Liga a geração do ONS às usinas do SIGA: direto pelo CEG ou pelos membros de um conjunto, na data."""
+"""Links ONS generation to SIGA plants: directly by CEG or through the members of a group, at the date."""
 import pandas as pd
 
 from core import geo
 
-# ONS e ANEEL escrevem a versao do CEG de formas diferentes; o numero do meio e o que identifica a usina.
+# ONS and ANEEL write the CEG version differently; the middle number is what identifies the plant.
 CEG_NUMBER_PATTERN = r"\.(\d{6})-"
 
 
@@ -16,14 +16,14 @@ def decimal(texto: pd.Series) -> pd.Series:
 
 
 def cadastro(siga: pd.DataFrame, contornos: dict) -> pd.DataFrame:
-    """Uma linha por número de CEG, com a coordenada conferida contra o contorno do estado declarado."""
+    """One row per CEG number, with the coordinate checked against the outline of the declared state."""
     usinas = pd.DataFrame({
         "ceg_core": pd.to_numeric(siga.IdeNucleoCEG, errors="coerce").astype("Int64"),
         "siga_name": siga.NomEmpreendimento, "siga_state": siga.SigUFPrincipal,
         "lat": decimal(siga.NumCoordNEmpreendimento), "lon": decimal(siga.NumCoordEEmpreendimento),
         "capacity_kw": decimal(siga.MdaPotenciaOutorgadaKw),
     })
-    # Zero e o preenchimento de quem nao tem coordenada, nao um ponto no mapa.
+    # Zero is what fills a missing coordinate, not a point on the map.
     zerada = (usinas.lat == 0) | (usinas.lon == 0)
     usinas.loc[zerada, ["lat", "lon"]] = float("nan")
     usinas["has_coordinates"] = usinas.lat.notna() & usinas.lon.notna()
@@ -34,9 +34,9 @@ def cadastro(siga: pd.DataFrame, contornos: dict) -> pd.DataFrame:
 
 
 def vinculos(geracao: pd.DataFrame, relacao: pd.DataFrame) -> pd.DataFrame:
-    """Para cada unidade de geração, as usinas que a compõem e quando.
+    """For each generation unit, the plants that make it up and when.
 
-    Unidade é o CEG, quando a geração o traz, ou o identificador do conjunto.
+    A unit is the CEG, when generation brings it, or the group identifier.
     """
     diretas = geracao.loc[geracao.ceg.notna(), ["ceg"]].drop_duplicates()
     diretas = diretas.assign(unidade=diretas.ceg, inicio=pd.NaT, fim=pd.NaT, origem="direta")
@@ -53,7 +53,7 @@ def vinculos(geracao: pd.DataFrame, relacao: pd.DataFrame) -> pd.DataFrame:
 
 
 def status_by_month(geracao: pd.DataFrame, ligados: pd.DataFrame) -> pd.DataFrame:
-    """Marca cada mês de geração com o quanto das usinas daquele mês tem local conhecido."""
+    """Marks each generation month with how much of that month's plants has a known location."""
     meses = geracao.copy()
     meses["unidade"] = meses.ceg.where(meses.ceg.notna(), meses.id_ons.str.strip().str.upper())
     meses["linha"] = range(len(meses))
@@ -64,16 +64,16 @@ def status_by_month(geracao: pd.DataFrame, ligados: pd.DataFrame) -> pd.DataFram
     contagem = (pares[vigente].assign(local=lambda p: p.has_coordinates.eq(True))
                 .groupby("linha").local.agg(["size", "sum"]))
     meses = meses.join(contagem, on="linha")
-    meses["situacao"] = "sem usina vigente"
-    meses.loc[meses["size"] > 0, "situacao"] = "sem coordenada"
-    meses.loc[meses["sum"] > 0, "situacao"] = "ligada em parte"
-    meses.loc[(meses["size"] > 0) & (meses["sum"] == meses["size"]), "situacao"] = "ligada"
-    meses.loc[meses.ceg.isna() & ~meses.conjunto, "situacao"] = "agregado PQU"
+    meses["situacao"] = "no active plant"
+    meses.loc[meses["size"] > 0, "situacao"] = "no coordinates"
+    meses.loc[meses["sum"] > 0, "situacao"] = "partly linked"
+    meses.loc[(meses["size"] > 0) & (meses["sum"] == meses["size"]), "situacao"] = "linked"
+    meses.loc[meses.ceg.isna() & ~meses.conjunto, "situacao"] = "PQU aggregate"
     return meses.drop(columns=["linha", "size", "sum"])
 
 
 def spread_km(ligados: pd.DataFrame) -> pd.Series:
-    """Maior distância de uma usina ao centro do seu conjunto."""
+    """Longest distance from a plant to the centre of its group."""
     com_local = ligados[(ligados.origem == "conjunto") & ligados.has_coordinates.eq(True)]
     centro = com_local.groupby("unidade")[["lat", "lon"]].transform("mean")
     distancias = [geo.distance_km(la, lo, cla, clo) for la, lo, cla, clo in zip(com_local.lat, com_local.lon, centro.lat, centro.lon)]

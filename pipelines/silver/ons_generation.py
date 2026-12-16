@@ -1,9 +1,9 @@
-"""Prata do ONS: geração por usina e hora, com número no lugar do texto e ceg ausente como nulo."""
+"""ONS silver: generation per plant and hour, with numbers instead of text and a missing CEG as null."""
 from pyspark.sql import SparkSession, functions as F
 
 BRONZE = "workspace.bronze.ons_generation"
 PRATA = "workspace.silver.ons_generation"
-# A origem escreve traço quando a linha não tem um CEG próprio.
+# The source writes a dash when the row has no CEG of its own.
 SEM_CEG = "-"
 
 spark = SparkSession.builder.getOrCreate()
@@ -11,7 +11,7 @@ spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 
 def preparar(year: int):
-    # A hora fica como o ONS publica, no horário de Brasília.
+    # The time stays as ONS publishes it, in Brasilia time.
     return spark.table(BRONZE).filter(F.col("year") == year).select(
         F.col("din_instante").cast("timestamp").alias("observed_at_local"),
         F.col("id_subsistema").alias("subsystem_id"), F.col("id_estado").alias("state"), F.col("cod_modalidadeoperacao").alias("dispatch_mode"),
@@ -40,15 +40,15 @@ def conferir_ano(year: int) -> bool:
     repetidas = tabela.groupBy("id_ons", "usina", "ceg", "observed_at_local").count().filter("count > 1").count()
     ok = (tuple(bronze) == (prata.linhas, prata.sem_ceg, prata.com_geracao)
           and prata.com_hora == prata.linhas and repetidas == 0)
-    print(f"{year}: {prata.linhas} linhas, {prata.sem_ceg} sem ceg, {prata.com_geracao} com geração, "
+    print(f"{year}: {prata.linhas} rows, {prata.sem_ceg} without CEG, {prata.com_geracao} with generation, "
           f"{repetidas} repetidas, {'OK' if ok else 'DIVERGE'}")
     return ok
 
 
 def relogio() -> None:
-    # Com horário de verão na origem, o centro da geração solar de janeiro anda uma hora até 2019 e não em 2020.
+    # With daylight saving at the source, the centre of January solar generation moves one hour up to 2019 and not in 2020.
     hora = F.hour("observed_at_local")
-    print("hora média da geração solar, janeiro contra março:")
+    print("mean hour of solar generation, January against March:")
     (spark.table(PRATA)
      .filter((F.col("tipo") == "FOTOVOLTAICA") & F.col("year").between(2018, 2020) & F.month("observed_at_local").isin(1, 3))
      .groupBy("year", F.month("observed_at_local").alias("mes"))
@@ -57,7 +57,7 @@ def relogio() -> None:
 
 
 def sem_ceg() -> None:
-    print("o que são as linhas sem ceg, eólica e solar:")
+    print("what the rows without CEG are, wind and solar:")
     (spark.table(PRATA).filter(F.col("tipo").isin("EOLIELÉTRICA", "FOTOVOLTAICA"))
      .groupBy("tipo", F.col("ceg").isNull().alias("sem_ceg"), F.upper("usina").startswith("CONJ").alias("conjunto"))
      .agg(F.count(F.lit(1)).alias("linhas"), F.countDistinct("usina").alias("usinas"),
@@ -73,7 +73,7 @@ def main() -> None:
     relogio()
     sem_ceg()
     if not all(resultados):
-        raise SystemExit("a prata do ONS não fecha com a bronze em algum ano")
+        raise SystemExit("ONS silver does not match bronze in some year")
 
 
 if __name__ == "__main__":

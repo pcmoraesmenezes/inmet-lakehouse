@@ -1,6 +1,6 @@
-"""Confere cada tabela do lake contra o contrato da camada: colunas e tipos, nulos, chave, regras e frescor.
+"""Checks each lake table against the contract of its layer: columns and types, nulls, key, rules and freshness.
 
-Roda como notebook. Imprime OK ou a lista de falhas por tabela e termina com o total.
+Runs as a notebook. Prints OK or the list of failures per table and ends with the total.
 """
 import json
 import sys
@@ -29,8 +29,8 @@ def conferir(tabela: str, contrato: dict) -> list[str]:
     atual = {c.name: c.dataType.simpleString() for c in df.schema}
     esperado = {c["name"]: c["tipo"] for c in contrato["colunas"]}
     if atual != esperado:
-        falhas.append(f"colunas: só na tabela {sorted(atual.keys() - esperado.keys())}, "
-                      f"só no contrato {sorted(esperado.keys() - atual.keys())}, "
+        falhas.append(f"columns: only in the table {sorted(atual.keys() - esperado.keys())}, "
+                      f"only in the contract {sorted(esperado.keys() - atual.keys())}, "
                       f"tipo diferente {sorted(n for n in atual.keys() & esperado.keys() if atual[n] != esperado[n])}")
 
     nao_nulas = [c["name"] for c in contrato["colunas"] if not c["nulo"] and c["name"] in atual]
@@ -41,23 +41,23 @@ def conferir(tabela: str, contrato: dict) -> list[str]:
     if "chave" in contrato:
         repetidas = contagem["_linhas"] - df.select(*contrato["chave"]).distinct().count()
         if repetidas:
-            falhas.append(f"chave {contrato['chave']}: {repetidas} linhas repetidas")
+            falhas.append(f"key {contrato['chave']}: {repetidas} repeated rows")
 
     regras = contrato.get("regras", {})
     if regras.get("alguma_medida"):
         vazias = df.filter(~reduce(lambda a, b: a | b, [F.col(c).isNotNull() for c in MEASURE_COLUMNS])).count()
         if vazias:
-            falhas.append(f"{vazias} linhas sem nenhuma medida")
+            falhas.append(f"{vazias} rows without any measure")
     if "radiacao_max_kjm2" in regras:
         acima = df.filter(F.col("radiation_kj_m2") > regras["radiacao_max_kjm2"]).count()
         if acima:
-            falhas.append(f"{acima} radiações acima de {regras['radiacao_max_kjm2']}")
+            falhas.append(f"{acima} radiation values above {regras['radiacao_max_kjm2']}")
     if regras.get("so_estacao_ano_em_uf"):
         fora = spark.table(ESTACAO_ANO).filter(~F.col("in_state")).select("station_code", "year")
         na_ouro = (df.join(spark.table(DIM_ESTACAO).select("station_sk", "station_code"), "station_sk")
                    .join(fora, ["station_code", "year"]).count())
         if na_ouro:
-            falhas.append(f"{na_ouro} linhas de estação-year fora da UF")
+            falhas.append(f"{na_ouro} station-year rows outside their state")
 
     if contrato.get("frescor") == "anos_do_manifesto":
         anos = {linha.year for linha in df.select("year").distinct().collect()}
@@ -74,4 +74,4 @@ for camada in LAYERS:
         print(f"{camada} {tabela}: {'OK' if not falhas else 'FALHA'}")
         for falha in falhas:
             print(f"   {falha}")
-print(f"{total} falha(s) contra os contratos; anos do manifesto: {sorted(anos_manifesto)}")
+print(f"{total} failure(s) against the contracts; manifest years: {sorted(anos_manifesto)}")

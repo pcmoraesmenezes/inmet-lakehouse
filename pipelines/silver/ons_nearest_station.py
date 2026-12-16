@@ -1,4 +1,4 @@
-"""Mede a que distância da geração eólica e solar há estação com dado e grava a junção com o limite escolhido."""
+"""Measures how far from wind and solar generation there is a station with data and writes the join with the chosen limit."""
 import sys
 from pathlib import Path
 
@@ -16,10 +16,10 @@ LIGACAO = "workspace.silver.ons_plant_location"
 MEDICAO = "workspace.silver.measurement"
 ESTACAO = "workspace.silver.station_year"
 LIMITES_KM = [10, 25, 50, 75, 100, 150, 200]
-# Dia com dado: 18 horas de vento, ou 10 horas com radiacao positiva. Os mesmos cortes dos mapas do painel.
+# Day with data: 18 hours of wind, or 10 hours with positive radiation. The same cuts as the dashboard maps.
 MEDIDA_DO_TIPO = {"EOLIELÉTRICA": "dias_vento", "FOTOVOLTAICA": "dias_sol"}
 DIAS_MINIMOS = [330, 183]
-# Limite e exigencia da junção gravada.
+# Limit and requirement of the stored join.
 LIMITE_KM = 100
 DIAS_DA_JUNCAO = 183
 TABELA = "workspace.silver.ons_nearest_station"
@@ -61,22 +61,22 @@ def main() -> None:
     pontos = proximity.points_by_year(geracao_por_ano(), ligacao())
     todas = estacoes()
     sem_local = pontos[pontos.lat.isna()].mwh.sum() / pontos.mwh.sum()
-    print(f"energia ligável sem coordenada no ano: {100 * sem_local:.1f}%")
+    print(f"linkable energy without coordinates in the year: {100 * sem_local:.1f}%")
     for minimo in DIAS_MINIMOS:
         medidas = pd.concat([proximity.nearest(pontos[pontos.tipo == tipo], todas[todas[medida] >= minimo])
                              for tipo, medida in MEDIDA_DO_TIPO.items()], ignore_index=True)
         if minimo == DIAS_DA_JUNCAO:
             tabela = proximity.juncao(medidas, LIMITE_KM)
             gravar(tabela)
-            print(f"\n{TABELA}: {len(tabela)} linhas, {int(tabela.estacao.notna().sum())} com estação até {LIMITE_KM} km")
-        print(f"\nestação com ao menos {minimo} dias de dado no ano")
-        print("percentual da energia com estação até:")
+            print(f"\n{TABELA}: {len(tabela)} rows, {int(tabela.estacao.notna().sum())} with a station within {LIMITE_KM} km")
+        print(f"\nstation with at least {minimo} days of data in the year")
+        print("share of energy with a station within:")
         print(proximity.cobertura(medidas, LIMITES_KM).to_string())
         com_km = medidas.dropna(subset=["km"]).sort_values("km")
         for tipo, grupo in com_km.groupby("tipo"):
             acumulado = grupo.mwh.cumsum() / grupo.mwh.sum()
             cortes = {f"{int(q * 100)}%": round(float(grupo.km[acumulado >= q].iloc[0]), 1) for q in (0.25, 0.5, 0.75, 0.9)}
-            print(f"{tipo}: distância que cobre cada fatia da energia, em km: {cortes}")
+            print(f"{tipo}: distance that covers each share of the energy, in km: {cortes}")
 
 
 if __name__ == "__main__":

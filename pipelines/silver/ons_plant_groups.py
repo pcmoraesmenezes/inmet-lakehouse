@@ -1,4 +1,4 @@
-"""Explora como ligar a geração eólica e solar sem CEG: conjuntos de usinas e linhas fora de conjunto."""
+"""Explores how to link wind and solar generation without CEG: plant groups and rows outside a group."""
 import json
 from pathlib import Path
 
@@ -26,13 +26,13 @@ def preenchido(coluna: str):
 
 def main() -> None:
     rel = relacao()
-    print(f"relação: {rel.count()} linhas, colunas {rel.columns}")
+    print(f"relationship: {rel.count()} rows, columns {rel.columns}")
     rel.show(8, truncate=False, vertical=True)
 
     renovavel = spark.table(GERACAO).filter(F.col("tipo").isin("EOLIELÉTRICA", "FOTOVOLTAICA"))
     e_conjunto = F.upper("usina").startswith("CONJ")
 
-    print("sem ceg e fora de conjunto, as maiores:")
+    print("without CEG and outside a group, the largest:")
     (renovavel.filter(F.col("ceg").isNull() & ~e_conjunto)
      .groupBy("tipo", "usina", "id_ons", "state", "dispatch_mode")
      .agg(F.round(F.sum("generation_mw_avg") / 1e6, 2).alias("twh"), F.min("year").alias("de"), F.max("year").alias("ate"))
@@ -48,19 +48,19 @@ def main() -> None:
             n = conjuntos.join(chaves, chave(da_geracao) == F.col("k"), "left_semi").count()
             if n:
                 achados[(da_geracao, coluna)] = n
-    print(f"{total} conjuntos na geração; casam por (campo da geração, coluna da relação): {achados}")
+    print(f"{total} groups in generation; matching by (generation field, relationship column): {achados}")
     if not achados or "ceg" not in rel.columns:
-        print("sem coluna que case ou sem coluna ceg na relação: a ligação precisa de outro caminho")
+        print("no matching column or no CEG column in the relationship: the link needs another way")
         return
 
     da_geracao, coluna = max(achados, key=achados.get)
     membros = (rel.groupBy(chave(coluna).alias("k"))
                .agg(F.count(F.lit(1)).alias("membros"), F.sum(preenchido("ceg").cast("int")).alias("com_ceg")))
-    situacao = (F.when(F.col("membros").isNull(), "fora da relação")
-                .when(F.col("com_ceg") == F.col("membros"), "todos os membros com ceg")
-                .when(F.col("com_ceg") > 0, "parte dos membros com ceg")
-                .otherwise("nenhum membro com ceg"))
-    print(f"cobertura ligando {da_geracao} da geração com {coluna} da relação:")
+    situacao = (F.when(F.col("membros").isNull(), "outside the relationship")
+                .when(F.col("com_ceg") == F.col("membros"), "all members with CEG")
+                .when(F.col("com_ceg") > 0, "some members with CEG")
+                .otherwise("no member with CEG"))
+    print(f"coverage linking {da_geracao} of generation with {coluna} of the relationship:")
     (conjuntos.join(membros, chave(da_geracao) == F.col("k"), "left")
      .groupBy("tipo", situacao.alias("situacao"))
      .agg(F.count(F.lit(1)).alias("conjuntos"), F.sum("membros").alias("usinas"), F.round(F.sum("mwh") / 1e6, 1).alias("twh"))

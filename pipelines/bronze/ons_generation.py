@@ -1,4 +1,4 @@
-"""Bronze do ONS: toda linha de geração por usina como texto, e o perfil do que veio."""
+"""ONS bronze: every line of generation per plant as text, and the profile of what arrived."""
 import json
 import sys
 from functools import reduce
@@ -15,7 +15,7 @@ RAW = Path("/Volumes/workspace/inmet/raw/ons")
 TABELA = "workspace.bronze.ons_generation"
 
 spark = SparkSession.builder.getOrCreate()
-# din_instante vira texto aqui: outro fuso de sessao deslocaria a hora gravada na origem.
+# din_instante stays text here: another session time zone would shift the hour written by the source.
 spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 
@@ -32,7 +32,7 @@ def como_texto(registro: dict, tipos: dict[str, list[str]]):
 
 
 def load_year(year: int, registros: list[dict], tipos: dict) -> bool:
-    # Cada arquivo vira texto antes de juntar: a mesma coluna muda de tipo entre um arquivo e outro.
+    # Each file becomes text before the union: the same column changes type from one file to another.
     partes = [como_texto(r, tipos) for r in registros]
     df = reduce(lambda a, b: a.unionByName(b, allowMissingColumns=True), partes)
     esperado = sum(parte.count() for parte in partes)
@@ -42,7 +42,7 @@ def load_year(year: int, registros: list[dict], tipos: dict) -> bool:
     else:
         escrita.partitionBy("year").saveAsTable(TABELA)
     gravado = spark.table(TABELA).filter(F.col("year") == year).count()
-    print(f"{year}: {gravado} linhas gravadas, {esperado} nos {len(registros)} arquivos, "
+    print(f"{year}: {gravado} rows written, {esperado} in the {len(registros)} files, "
           f"{'OK' if gravado == esperado else 'DIVERGE'}")
     return gravado == esperado
 
@@ -61,14 +61,14 @@ def perfil() -> None:
         F.sum((numero < 0).cast("int")).alias("geracao_negativa"),
         F.min("din_instante").alias("de"), F.max("din_instante").alias("ate"))
      .orderBy("year").show(truncate=False))
-    print("por tipo de usina:")
+    print("by plant type:")
     (t.groupBy("nom_tipousina").agg(F.count(F.lit(1)).alias("linhas"), F.countDistinct("ceg").alias("cegs"),
                                     F.sum((F.col("ceg") == "-").cast("int")).alias("ceg_traco"), F.max(numero).alias("maximo_mwmed"))
      .orderBy(F.desc("linhas")).show(truncate=False))
     repetidas = t.groupBy("id_ons", "nom_usina", "ceg", "din_instante").count().filter("count > 1").count()
     print(f"usina e hora repetidas: {repetidas}")
-    # O pico solar diz o fuso: perto de 12 h é hora de Brasília, perto de 15 h é UTC.
-    print("geração solar média por hora de din_instante:")
+    # The solar peak tells the time zone: near 12 h is Brasilia time, near 15 h is UTC.
+    print("mean solar generation by hour of din_instante:")
     (t.filter(F.col("nom_tipousina").rlike("(?i)fotov|solar"))
      .groupBy(F.hour(F.expr("try_cast(din_instante AS timestamp)")).alias("hora")).agg(F.round(F.avg(numero), 2).alias("mwmed"))
      .orderBy("hora").show(24))
@@ -78,12 +78,12 @@ def main() -> None:
     registros, tipos = manifesto(), {}
     anos = sorted({r["year"] for r in registros})
     resultados = [load_year(a, [r for r in registros if r["year"] == a], tipos) for a in anos]
-    print("\ntipos de coluna por arquivo:")
+    print("\ncolumn types per file:")
     for assinatura, arquivos in tipos.items():
-        print(f"{len(arquivos)} arquivo(s), como {arquivos[0]}: {assinatura}")
+        print(f"{len(arquivos)} file(s), such as {arquivos[0]}: {assinatura}")
     perfil()
     if not all(resultados):
-        raise SystemExit("a bronze do ONS diverge dos arquivos em algum ano")
+        raise SystemExit("the ONS bronze differs from the files in some year")
 
 
 if __name__ == "__main__":

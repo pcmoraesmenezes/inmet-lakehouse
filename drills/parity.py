@@ -1,7 +1,7 @@
-"""Confere se o Postgres, com as regras de linha da ouro, devolve o mesmo número de linhas que o lake em cada consulta.
+"""Checks that Postgres, with the gold row rules, returns the same number of rows as the lake for each query.
 
-Uso: PG_DB=inmet_br_ajustado python -m drills.parity benchmarks/results/lakehouse_MG.json benchmarks/results/lakehouse_BR.json
-Sai com código 1 se alguma consulta divergir.
+Usage: PG_DB=inmet_br_tuned python -m drills.parity benchmarks/results/lakehouse_MG.json benchmarks/results/lakehouse_BR.json
+Exits with code 1 if any query differs.
 """
 import json
 import sys
@@ -15,8 +15,8 @@ from core.transform import MEASURE_COLUMNS
 
 
 def origem_da_ouro(fora: list[tuple[str, int]]) -> str:
-    # Mesma ordem da prata: anula a radiação acima do limite e só então descarta a linha sem nenhuma medida.
-    # A ouro tira ainda a estação-ano fora da UF (docs/adr/001).
+    # Same order as silver: null the radiation above the limit and only then drop the row with no measure.
+    # Gold also removes the station-year outside its state (docs/adr/001).
     limite = carregar("prata")["workspace.silver.measurement"]["regras"]["radiacao_max_kjm2"]
     colunas = [f"CASE WHEN {c} <= {limite} THEN {c} END AS {c}" if c == "radiation_kj_m2" else c for c in MEASURE_COLUMNS]
     excluir = ", ".join(f"('{station_code}', {year})" for station_code, year in fora)
@@ -40,7 +40,7 @@ def main() -> int:
                 divergencias += postgres != no_lake
                 print(f"{medida['escopo']} {q}: postgres {postgres}, lake {no_lake}, "
                       f"{'IGUAL' if postgres == no_lake else 'DIVERGE'}", flush=True)
-    print(f"{len(fora)} estações-year fora da UF excluídas; {divergencias} divergência(s)")
+    print(f"{len(fora)} station-years outside their state excluded; {divergencias} difference(s)")
     return 1 if divergencias else 0
 
 

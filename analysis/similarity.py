@@ -1,6 +1,6 @@
-"""Quanto duas estações do INMET se parecem conforme a distância, sem o ciclo diário e sazonal.
+"""How alike two INMET stations are as distance grows, without the daily and seasonal cycle.
 
-Lê o Postgres ajustado. Uso: PG_DB=inmet_br_ajustado uv run --group analise --env-file .env python -m analysis.similarity
+Reads the tuned Postgres. Usage: PG_DB=inmet_br_tuned uv run --group analise --env-file .env python -m analysis.similarity
 """
 import io
 import json
@@ -19,7 +19,7 @@ SAIDA = Path(__file__).resolve().parent.parent / "benchmarks" / "results" / f"se
 
 
 def sem_ciclo(quadro: pd.DataFrame) -> pd.DataFrame:
-    """Tira a média de cada estação por mês e hora: o que sobra é o tempo daquele dia."""
+    """Removes the mean of each station per month and hour: what is left is the weather of that day."""
     return quadro - quadro.groupby([quadro.index.month, quadro.index.hour]).transform("mean")
 
 
@@ -64,7 +64,7 @@ def main() -> None:
     locais = ler("SELECT station_code, latitude AS lat, longitude AS lon FROM dw.estacao").set_index("station_code")
 
     resultado = {"year": ANO}
-    # Radiacao so de dia: a noite zerada faria todo par parecer igual.
+    # Daytime radiation only: the zeroed night would make every pair look alike.
     radiacao = medicoes.radiation_kj_m2.where((medicoes.radiation_kj_m2 > 0) & (medicoes.radiation_kj_m2 <= 5000))
     for name, valores, horas_do_dia in (("vento", medicoes.wind_speed_ms, 18), ("radiacao", radiacao, 10)):
         quadro = (medicoes.assign(valor=valores)
@@ -77,7 +77,7 @@ def main() -> None:
             "dia": por_faixa(por_dia(quadro, horas_do_dia).corr(min_periods=DIAS_EM_COMUM), locais),
         }
         for escala in ("hora", "dia"):
-            print(f"{name}, correlação por {escala}, {resultado[name]['estacoes']} estações")
+            print(f"{name}, correlation by {escala}, {resultado[name]['estacoes']} stations")
             print(pd.DataFrame(resultado[name][escala]).to_string(index=False), flush=True)
     SAIDA.write_text(json.dumps(resultado, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 

@@ -1,4 +1,4 @@
-"""Download que só repete o que mudou na origem, com manifesto."""
+"""Download that only repeats what changed at the source, with a manifest."""
 import json
 import urllib.request
 from datetime import datetime, timezone
@@ -23,7 +23,7 @@ def baixados(manifesto: Path) -> dict[str, tuple[int, str]]:
 def download_if_changed(url: str, raw: Path, manifesto: Path, ja: dict, extras: dict) -> int:
     name = Path(url.rsplit("/", 1)[1])
     if ja.get(url) == remote_version(url):
-        print(f"{name}: sem mudança")
+        print(f"{name}: unchanged")
         return 0
     agora = datetime.now(timezone.utc)
     destino = raw / name.stem / f"{agora:%Y%m%dT%H%M%SZ}{name.suffix}"

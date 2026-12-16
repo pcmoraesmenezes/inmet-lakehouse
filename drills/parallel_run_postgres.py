@@ -1,7 +1,7 @@
-"""Lado Postgres da rodada paralela: impressão digital de cada ano com as regras de linha da ouro.
+"""Postgres side of the parallel run: fingerprint of each year with the gold row rules.
 
-Uso: PG_DB=inmet_br_ajustado python -m drills.parallel_run_postgres 2023 2024 2025 [--lake saida_do_lake.txt]
-Com --lake, compara com as linhas 'rodada' impressas por drills/parallel_run.py e sai com 1 se algum ano divergir.
+Usage: PG_DB=inmet_br_tuned python -m drills.parallel_run_postgres 2023 2024 2025 [--lake lake_output.txt]
+With --lake, compares with the 'run' lines printed by drills/parallel_run.py and exits with 1 if any year differs.
 """
 import argparse
 import sys
@@ -32,7 +32,7 @@ def main() -> int:
     if args.lake:
         for texto in args.lake.read_text().splitlines():
             partes = texto.split()
-            if partes[:1] == ["rodada"]:
+            if partes[:1] == ["run"]:
                 lake[int(partes[1])] = " ".join(partes[2:])
 
     divergencias = 0
@@ -41,7 +41,7 @@ def main() -> int:
         divergencias += situacao == "DIVERGE"
         print(f"{year} postgres {postgres.get(year)}" + (f" | lake {lake.get(year)} | {situacao}" if args.lake else ""))
     if args.lake:
-        print(f"{divergencias} ano(s) com divergência")
+        print(f"{divergencias} year(s) differ")
     return 1 if divergencias else 0
 
 

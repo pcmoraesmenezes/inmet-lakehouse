@@ -1,4 +1,4 @@
-"""Bronze do SIGA como texto, e quanto das usinas eólicas e solares do ONS ele localiza."""
+"""SIGA bronze as text, and how many of the ONS wind and solar plants it locates."""
 import json
 import sys
 from pathlib import Path
@@ -35,7 +35,7 @@ def carregar():
 
 
 def cegs_do_ons():
-    """CEG das usinas eólicas e solares da geração: os diretos e os dos membros de conjunto."""
+    """CEG of the wind and solar plants in generation: the direct ones and those of group members."""
     registro = ultimo(RAW / "ons/manifest_cadastro.jsonl")
     rel = spark.read.parquet(str(RAW / "ons" / registro["arquivo"]))
     renovavel = spark.table(GERACAO).filter(F.col("tipo").isin("EOLIELÉTRICA", "FOTOVOLTAICA"))
@@ -47,7 +47,7 @@ def cegs_do_ons():
 
 def main() -> None:
     siga = carregar()
-    print(f"{siga.count()} linhas, colunas {siga.columns}")
+    print(f"{siga.count()} rows, columns {siga.columns}")
     siga.show(4, truncate=False, vertical=True)
 
     alvo = cegs_do_ons()
@@ -62,8 +62,8 @@ def main() -> None:
             nucleos = siga.select(F.expr(f"try_cast(coalesce(nullif(regexp_extract(`{coluna}`, r'{NUCLEO_DO_CEG}', 1), ''), "
                                          f"`{coluna}`) AS bigint)").alias("nucleo")).distinct()
             por_nucleo = alvo.select(F.regexp_extract("ceg", NUCLEO_DO_CEG, 1).cast("bigint").alias("nucleo"))
-            print(f"{coluna}: {por_nucleo.join(nucleos, 'nucleo', 'left_semi').count()} de {total} pelo número do CEG")
-    print(f"{total} CEG do ONS; achados por coluna, texto igual: {achados}")
+            print(f"{coluna}: {por_nucleo.join(nucleos, 'nucleo', 'left_semi').count()} of {total} by the CEG number")
+    print(f"{total} ONS CEG; found per column, equal text: {achados}")
 
     for coluna in [c for c in siga.columns if "coord" in c.lower()]:
         valor = F.expr(f"try_cast(replace(`{coluna}`, ',', '.') AS double)")

@@ -1,4 +1,4 @@
-"""Carrega: grava estacao e medicao no Postgres sobrescrevendo o ano, e registra cada carga."""
+"""Load: writes station and measurement to Postgres overwriting the year, and records each load."""
 import psycopg
 
 from core.transform import MEASURE_COLUMNS

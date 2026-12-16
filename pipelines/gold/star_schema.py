@@ -1,4 +1,4 @@
-"""Ouro: estrela de Kimball do clima de MG, com estacao versionada, calendario, hora e o fato por estacao e hora."""
+"""Gold: Kimball star of the MG weather, with versioned station, calendar, hour and the fact per station and hour."""
 import sys
 from datetime import date
 from pathlib import Path
@@ -20,8 +20,8 @@ DIM_ESTACAO = "workspace.gold.dim_station"
 DIM_DATA = "workspace.gold.dim_date"
 DIM_HORA = "workspace.gold.dim_hour"
 FATO = "workspace.gold.fact_measurement_hourly"
-# None recarrega o fato de todos os anos da prata. A dimensão é sempre refeita inteira: a chave estável
-# (cod e first_year) mantém valendo o fato dos anos que não foram recarregados.
+# None reloads the fact of every silver year. The dimension is always rebuilt whole: the stable key
+# (code and first year) keeps the fact of the years that were not reloaded valid.
 YEARS = None
 DIAS_DA_SEMANA = ["segunda-feira", "terca-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sabado", "domingo"]
 
@@ -41,7 +41,7 @@ ESQUEMA_DIM_HORA = StructType([
 ])
 
 spark = SparkSession.builder.getOrCreate()
-# date_sk e hour_utc saem do timestamp: com outro fuso de sessao a data mudaria.
+# date_sk and hour_utc come from the timestamp: with another session time zone the date would change.
 spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 
@@ -58,7 +58,7 @@ def montar_dim_estacao() -> pd.DataFrame:
         janelas = dimensao[dimensao.station_code == station_code]
         cobertos = {a for j in janelas.itertuples() for a in range(j.first_year, j.last_year + 1)}
         if not set(anos) <= cobertos:
-            raise ValueError(f"{station_code}: as versoes nao cobrem todos os anos da estacao")
+            raise ValueError(f"{station_code}: the versions do not cover every year of the station")
     return dimensao
 
 
@@ -115,13 +115,13 @@ def conferir_ano(year: int) -> bool:
     contar = [F.count(c).alias(c) for c in MEASURE_COLUMNS]
     medidas_iguais = silver.agg(*contar).first() == fato.agg(*contar).first()
     ok = na_prata == no_fato and duplicadas == 0 and sem_data == 0 and sem_hora == 0 and medidas_iguais
-    print(f"{year}: prata das estacoes validas {na_prata}, fato {no_fato}, duplicadas {duplicadas}, sem data {sem_data}, "
-          f"sem hora {sem_hora}, contagens das medidas {'OK' if medidas_iguais else 'DIFEREM'}")
+    print(f"{year}: silver of valid stations {na_prata}, fact {no_fato}, duplicated {duplicadas}, without date {sem_data}, "
+          f"without hour {sem_hora}, measure counts {'OK' if medidas_iguais else 'DIFFERENT'}")
     return ok
 
 
 def anos_orfaos() -> list[int]:
-    """Anos do fato com linha que nenhuma versão da dimensão cobre."""
+    """Fact years with a row that no dimension version covers."""
     dim = spark.table(DIM_ESTACAO).select("station_sk", "first_year", "last_year").alias("d")
     fato = spark.table(FATO).select("station_sk", "year").distinct().alias("f")
     cobre = (F.col("f.station_sk") == F.col("d.station_sk")) & F.col("f.year").between(F.col("d.first_year"), F.col("d.last_year"))
@@ -134,8 +134,8 @@ def gravar_dimensoes() -> None:
     gravar_dimensao(montar_dim_data(), ESQUEMA_DIM_DATA, DIM_DATA)
     gravar_dimensao(montar_dim_hora(), ESQUEMA_DIM_HORA, DIM_HORA)
     versionadas = dim_estacao.groupby("station_code").size()
-    print(f"dim_station: {len(dim_estacao)} linhas, {dim_estacao.station_code.nunique()} estacoes, "
-          f"{int((versionadas > 1).sum())} com mais de uma versao")
+    print(f"dim_station: {len(dim_estacao)} rows, {dim_estacao.station_code.nunique()} stations, "
+          f"{int((versionadas > 1).sum())} with more than one version")
     print(f"dim_date: {spark.table(DIM_DATA).count()} dias | dim_hour: {spark.table(DIM_HORA).count()} horas")
 
 
@@ -147,9 +147,9 @@ def main() -> None:
     for year in anos:
         carregar_fato(year)
         resultados.append(conferir_ano(year))
-    print(f"\ngold_fato_medicao_hora: {spark.table(FATO).count()} linhas")
+    print(f"\ngold.fact_measurement_hourly: {spark.table(FATO).count()} rows")
     if not all(resultados):
-        raise SystemExit("a ouro nao fecha com a prata em algum ano")
+        raise SystemExit("gold does not match silver in some year")
 
 
 if __name__ == "__main__":

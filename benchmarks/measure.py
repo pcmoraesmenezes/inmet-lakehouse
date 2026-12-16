@@ -1,4 +1,4 @@
-"""Laço de medição e resumo dos tempos de uma consulta, igual para todos os motores."""
+"""Measurement loop and summary of the times of a query, the same for every engine."""
 import math
 import statistics
 import time
@@ -6,13 +6,13 @@ from collections.abc import Callable
 
 REPETICOES = 10
 LIMITE_S = 10.0
-# Com as 3 primeiras execuções acima de 60 s o veredito sobre os 10 s já está dado; as outras só gastariam a máquina.
+# With the first 3 runs above 60 s the verdict on the 10 s is settled; the others would only burn the machine.
 PARADA_APOS = 3
 PARADA_S = 60.0
 
 
 def percentil(tempos: list[float], p: float) -> float:
-    """Posto mais próximo: com 10 execuções, o p95 é o pior tempo."""
+    """Nearest rank: with 10 runs, p95 is the worst time."""
     return sorted(tempos)[math.ceil(p * len(tempos)) - 1]
 
 
@@ -26,7 +26,7 @@ def resumir(tempos: list[float], estourou: bool = False) -> dict:
 
 
 def medir_consulta(executar: Callable[[], int], timeout: tuple[type[Exception], ...] = ()) -> dict:
-    """Roda `executar` (que executa a consulta e devolve o número de linhas) até REPETICOES vezes."""
+    """Runs `executar` (which runs the query and returns the number of rows) up to REPETICOES times."""
     tempos, linhas, estourou = [], 0, False
     try:
         while len(tempos) < REPETICOES:

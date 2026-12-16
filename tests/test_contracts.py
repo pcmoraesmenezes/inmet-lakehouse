@@ -21,4 +21,4 @@ def test_medidas_da_prata_e_da_ouro_sao_as_do_etl_com_a_mesma_unidade():
 
 def test_problemas_acusa_chave_que_aceita_nulo():
     contrato = {"chave": ["station_code"], "colunas": [{"name": "station_code", "tipo": "string", "nulo": True}]}
-    assert problemas("t", contrato) == ["t.station_code: está na chave ou na partição e aceita nulo"]
+    assert problemas("t", contrato) == ["t.station_code: is in the key or partition and accepts null"]

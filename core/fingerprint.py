@@ -1,7 +1,7 @@
-"""Impressão digital de um ano: contagem e soma de cada medida por estação, no mesmo formato no Postgres e no lake.
+"""Fingerprint of a year: count and sum of each measure per station, in the same format on Postgres and on the lake.
 
-Toda medida do INMET tem no máximo uma casa decimal, então somas arredondadas a uma casa em decimal exato
-comparam por igualdade entre o real do Postgres e o double do lake.
+Every INMET measure has at most one decimal place, so sums rounded to one place in exact decimal
+compare by equality between the Postgres real and the lake double.
 """
 import hashlib
 from decimal import Decimal
@@ -17,7 +17,7 @@ def linha(station_code: str, year: int, linhas: int, somas: list) -> str:
 
 
 def resumo(registros: list[tuple]) -> dict[int, str]:
-    """Recebe (cod, ano, linhas, *somas) e devolve, por ano, 'estações linhas md5'."""
+    """Takes (station_code, year, rows, *sums) and returns, per year, 'stations rows md5'."""
     por_ano: dict[int, list[str]] = {}
     for station_code, year, n, *somas in registros:
         por_ano.setdefault(int(year), []).append(linha(station_code, int(year), n, somas))

@@ -1,11 +1,11 @@
-"""Prata do corte de geração: uma linha por usina ou conjunto e meia hora, com número no lugar do texto."""
+"""Curtailment silver: one row per plant or group and half hour, with numbers instead of text."""
 from pyspark.sql import SparkSession, functions as F
 
 BRONZE = "workspace.bronze.ons_curtailment"
 PRATA = "workspace.silver.ons_curtailment"
-# A origem escreve traço quando a linha não tem um CEG próprio.
+# The source writes a dash when the row has no CEG of its own.
 SEM_CEG = "-"
-# Cada linha vale meia hora, então a potência média em MW vale metade disso em MWh.
+# Each row is half an hour, so the mean power in MW is worth half of it in MWh.
 HORAS_POR_LINHA = 0.5
 TOLERANCIA_MW = 0.01
 
@@ -22,7 +22,7 @@ def preenchido(coluna: str):
 
 
 def preparar(fonte: str, year: int):
-    # A hora fica como o ONS publica, no horário de Brasília.
+    # The time stays as ONS publishes it, in Brasilia time.
     return spark.table(BRONZE).filter((F.col("fonte") == fonte) & (F.col("year") == year)).select(
         "fonte",
         F.col("din_instante").cast("timestamp").alias("observed_at_local"),
@@ -63,20 +63,20 @@ def conferir(fonte: str, year: int) -> bool:
         F.col("observed_at_local").isNull() | ~F.minute("observed_at_local").isin(0, 30)).count()
     repetidas = tabela.groupBy("id_ons", "usina", "ceg", "observed_at_local").count().filter("count > 1").count()
     ok = tuple(bronze) == tuple(prata) and fora_da_meia_hora == 0 and repetidas == 0
-    print(f"{fonte} {year}: {prata[0]} linhas, {prata[2]} com limite, {fora_da_meia_hora} fora da meia hora, "
+    print(f"{fonte} {year}: {prata[0]} rows, {prata[2]} with a limit, {fora_da_meia_hora} off the half hour, "
           f"{repetidas} repetidas, {'OK' if ok else 'DIVERGE'}")
     return ok
 
 
 def regras_do_campo() -> None:
-    """Mede se razão e energia frustrada se comportam como o dicionário do ONS descreve."""
+    """Measures whether reason and curtailed energy behave as the ONS dictionary describes."""
     limitada = F.col("limit_mw_avg").isNotNull()
     pela_conta = F.greatest(F.col("reference_mw_avg") - F.col("generation_mw_avg"), F.lit(0.0))
 
     def quantas(condicao):
         return F.sum(F.when(condicao, 1).otherwise(0))
 
-    print("\nlinhas que fogem do dicionário:")
+    print("\nrows that depart from the dictionary:")
     (spark.table(PRATA).groupBy("fonte", "year").agg(
         quantas(limitada & F.col("razao").isNull()).alias("limite_sem_razao"),
         quantas(~limitada & F.col("razao").isNotNull()).alias("razao_sem_limite"),
@@ -86,7 +86,7 @@ def regras_do_campo() -> None:
 
 
 def energia_frustrada() -> None:
-    print("energia frustrada em TWh, por razão:")
+    print("curtailed energy in TWh, by reason:")
     (spark.table(PRATA).filter(F.col("limit_mw_avg").isNotNull())
      .groupBy("fonte", "year").pivot("razao")
      .agg(F.round(F.sum("curtailed_mw_avg") * HORAS_POR_LINHA / 1e6, 2))
@@ -102,7 +102,7 @@ def main() -> None:
     regras_do_campo()
     energia_frustrada()
     if not all(resultados):
-        raise SystemExit("a prata do corte não fecha com a bronze")
+        raise SystemExit("curtailment silver does not match bronze")
 
 
 if __name__ == "__main__":

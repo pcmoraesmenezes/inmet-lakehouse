@@ -1,4 +1,4 @@
-"""Bronze do corte de geração do ONS: toda linha como texto, por fonte e ano."""
+"""Bronze of the ONS curtailment: every line as text, per source and year."""
 import json
 import sys
 from functools import reduce
@@ -15,7 +15,7 @@ RAW = Path("/Volumes/workspace/inmet/raw/ons_corte")
 TABELA = "workspace.bronze.ons_curtailment"
 
 spark = SparkSession.builder.getOrCreate()
-# din_instante vira texto aqui: outro fuso de sessao deslocaria a hora gravada na origem.
+# din_instante stays text here: another session time zone would shift the hour written by the source.
 spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 
@@ -40,7 +40,7 @@ def carregar(fonte: str, year: int, registros: list[dict]) -> bool:
     else:
         escrita.partitionBy("fonte", "year").saveAsTable(TABELA)
     gravado = spark.table(TABELA).filter((F.col("fonte") == fonte) & (F.col("year") == year)).count()
-    print(f"{fonte} {year}: {gravado} linhas gravadas, {esperado} nos {len(registros)} arquivos, "
+    print(f"{fonte} {year}: {gravado} rows written, {esperado} in the {len(registros)} files, "
           f"{'OK' if gravado == esperado else 'DIVERGE'}")
     return gravado == esperado
 
@@ -50,10 +50,10 @@ def main() -> None:
     partes = sorted({(r["fonte"], r["year"]) for r in registros})
     resultados = [carregar(fonte, year, [r for r in registros if (r["fonte"], r["year"]) == (fonte, year)])
                   for fonte, year in partes]
-    print("\nrazão da restrição, em linhas:")
+    print("\nrestriction reason, in rows:")
     spark.table(TABELA).groupBy("fonte", "cod_razaorestricao").count().orderBy("fonte", "cod_razaorestricao").show()
     if not all(resultados):
-        raise SystemExit("a bronze do corte diverge dos arquivos")
+        raise SystemExit("the curtailment bronze differs from the files")
 
 
 if __name__ == "__main__":

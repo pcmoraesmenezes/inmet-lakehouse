@@ -1,6 +1,6 @@
-"""Lista as estações-ano cuja coordenada fica fora da UF declarada no próprio arquivo, com a tolerância de fronteira.
+"""Lists the station-years whose coordinate falls outside the state declared in the file, with the border tolerance.
 
-Uso: python3 -m analysis.stations_outside_state
+Usage: python3 -m analysis.stations_outside_state
 """
 from collections import defaultdict
 
@@ -28,9 +28,9 @@ def main() -> None:
     fora = fora_da_uf()
     for (state, station_code, name), anos in sorted(fora.items()):
         distancias = [d for _, d in anos if d is not None]
-        distancia = f"{max(distancias):.0f} km" if distancias else "sem coordenada"
-        print(f"{state} {station_code} {name}: {len(anos)} ano(s), até {distancia} da fronteira")
-    print(f"{len(fora)} estações, {sum(len(a) for a in fora.values())} estações-year fora da UF com tolerância de {geo.BORDER_TOLERANCE_KM} km")
+        distancia = f"{max(distancias):.0f} km" if distancias else "no coordinates"
+        print(f"{state} {station_code} {name}: {len(anos)} year(s), up to {distancia} from the border")
+    print(f"{len(fora)} stations, {sum(len(a) for a in fora.values())} station-years outside their state with a tolerance of {geo.BORDER_TOLERANCE_KM} km")
 
 
 if __name__ == "__main__":

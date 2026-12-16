@@ -1,6 +1,6 @@
-"""Lado lake do relatório mensal: imprime o hash do relatório de cada mês de ANO.
+"""Lake side of the monthly report: prints the hash of the report of each month of ANO.
 
-Copiar as linhas 'relatorio' para um arquivo e passar a warehouse.monthly_report --lake.
+Copy the 'report' lines to a file and pass it to warehouse.monthly_report --lake.
 """
 import sys
 from pathlib import Path
@@ -19,4 +19,4 @@ spark = SparkSession.builder.getOrCreate()
 spark.conf.set("spark.sql.session.timeZone", "UTC")
 for mes in range(1, 13):
     registros = spark.sql(month_sql("lakehouse", ORIGENS["lakehouse"], ANO, mes)).collect()
-    print(f"relatorio {ANO}-{mes:02d} {impressao(build_csv([tuple(r) for r in registros]))}")
+    print(f"report {ANO}-{mes:02d} {impressao(build_csv([tuple(r) for r in registros]))}")

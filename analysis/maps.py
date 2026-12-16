@@ -1,6 +1,6 @@
-"""Mapas do painel: um ponto por estação do INMET, uma pergunta por mapa.
+"""Dashboard maps: one dot per INMET station, one question per map.
 
-Uso: PG_DB=inmet_br_ajustado python -m analysis.maps 2024
+Usage: PG_DB=inmet_br_tuned python -m analysis.maps 2024
 """
 import sys
 from pathlib import Path
@@ -22,14 +22,14 @@ from drills.parity import origem_da_ouro
 from warehouse.connection import abrir
 
 SAIDA = Path(__file__).resolve().parent.parent / "dashboards" / "screenshots"
-# Sem este limite as ilhas oceânicas do contorno encolhem o continente.
+# Without this limit the oceanic islands of the outline shrink the continent.
 LONGITUDE_LESTE_DO_CONTINENTE = -34.5
 
 
 def desenhar(mapa: Mapa, estacoes: pd.DataFrame, suspeitas: int, year: int) -> None:
     fig = _folha(mapa.pergunta,
-                 f"{len(estacoes)} estações do INMET em {year}: {mapa.leitura}. "
-                 f"Fora do mapa, {suspeitas} com leitura suspeita.", (10, 10))
+                 f"{len(estacoes)} INMET stations in {year}: {mapa.leitura}. "
+                 f"Off the map, {suspeitas} with a suspect reading.", (10, 10))
     ax = fig.add_axes([0.02, 0.02, 0.84, 0.86])
     for aneis in geo.load_outlines().values():
         for anel in aneis:
@@ -61,9 +61,9 @@ def main() -> int:
             todas = pd.DataFrame(registros, columns=colunas).astype({"valor": float}).sort_values("station_code")
             estacoes = todas[todas.valor >= mapa.suspeito_abaixo_de]
             desenhar(mapa, estacoes, len(todas) - len(estacoes), year)
-            print(f"{mapa.arquivo}: {len(estacoes)} no mapa, {len(todas) - len(estacoes)} suspeitas, "
-                  f"mínimo {estacoes.valor.min():.2f}, mediana {estacoes.valor.median():.2f}, "
-                  f"máximo {estacoes.valor.max():.2f}")
+            print(f"{mapa.arquivo}: {len(estacoes)} on the map, {len(todas) - len(estacoes)} suspect, "
+                  f"minimum {estacoes.valor.min():.2f}, median {estacoes.valor.median():.2f}, "
+                  f"maximum {estacoes.valor.max():.2f}")
             print(estacoes.groupby("region").valor.agg(["count", "median"]).sort_values("median", ascending=False).round(2))
     return 0
 

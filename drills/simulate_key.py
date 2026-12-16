@@ -1,7 +1,7 @@
-"""Simula a estação A502 ganhando uma versão nova e conta quantas chaves da dimensão trocam.
+"""Simulates station A502 gaining a new version and counts how many dimension keys change.
 
-Compara a chave por posição na ordenação com a chave derivada de cod e first_year, nos dados de MG.
-Uso: python3 -m drills.simulate_key
+Compares the key by position in the ordering with the key derived from code and first year, on the MG data.
+Usage: python3 -m drills.simulate_key
 """
 import sys
 
@@ -33,10 +33,10 @@ def main() -> None:
     antes, depois = build_versions(estacoes), build_versions(com_versao_nova(estacoes))
     for dim in (antes, depois):
         dim["posicao"] = range(1, len(dim) + 1)
-    print(f"{ESTACAO} com versão em {ANO_NOVO}: dimensão de {len(antes)} para {len(depois)} linhas")
-    print(f"chave por posição:  {chaves_trocadas(antes, depois, 'posicao')} de {len(antes)} trocam")
+    print(f"{ESTACAO} with a version in {ANO_NOVO}: dimension from {len(antes)} to {len(depois)} rows")
+    print(f"key by position:  {chaves_trocadas(antes, depois, 'posicao')} of {len(antes)} change")
     trocadas = chaves_trocadas(antes, depois, "station_sk")
-    print(f"chave por cod e ano: {trocadas} de {len(antes)} trocam, chaves únicas: {depois.station_sk.is_unique}")
+    print(f"key by code and year: {trocadas} of {len(antes)} change, unique keys: {depois.station_sk.is_unique}")
     sys.exit(1 if trocadas else 0)
 
 

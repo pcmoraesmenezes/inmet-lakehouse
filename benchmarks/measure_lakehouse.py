@@ -1,4 +1,4 @@
-"""Mede o lakehouse com as mesmas provas de benchmarks/measure_warehouse.py e benchmarks/measure_schema_change.py, numa copia descartavel da fato."""
+"""Measures the lakehouse with the same tests as benchmarks/measure_warehouse.py and measure_schema_change.py, on a scratch copy of the fact."""
 import threading
 import time
 
@@ -28,14 +28,14 @@ def medir(rotulo: str, sql: str) -> float:
         spark.sql(sql).collect()
         resultado = f"{time.perf_counter() - inicio:.2f} s"
     except Exception as erro:
-        resultado = f"falhou em {time.perf_counter() - inicio:.2f} s: {str(erro).splitlines()[0][:160]}"
+        resultado = f"failed in {time.perf_counter() - inicio:.2f} s: {str(erro).splitlines()[0][:160]}"
     print(f"{rotulo}: {resultado}")
     return time.perf_counter() - inicio
 
 
 def tamanho(tabela: str) -> str:
     d = spark.sql(f"DESCRIBE DETAIL {tabela}").first()
-    return f"{d.sizeInBytes / 1024 ** 2:.0f} MB em {d.numFiles} arquivos"
+    return f"{d.sizeInBytes / 1024 ** 2:.0f} MB in {d.numFiles} files"
 
 
 def consulta_do_dia(tabela: str, station_sk: int | None = None) -> list[float]:
@@ -58,7 +58,7 @@ def reprocessar_estacao(station_sk: int) -> int:
 
 
 def reprocessar_ano() -> int:
-    """A menor unidade do pipeline de verdade: um ano inteiro, trocado por replaceWhere."""
+    """The smallest unit of the real pipeline: a whole year, swapped by replaceWhere."""
     year = spark.table(FATO).filter(F.col("year") == ANO)
     year.write.format("delta").mode("overwrite").option("replaceWhere", f"year = {ANO}").saveAsTable(COPIA)
     return year.count()
@@ -79,28 +79,28 @@ def troca_de_tipo_com_leitor(station_sk: int) -> None:
                                .write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable(COPIA))
     fio.join()
     print(f"ALTER COLUMN pressure_mb TYPE float, reescrevendo a tabela com cast: {reescrita:.2f} s")
-    print(f"  consulta de 1 estacao feita 1 s depois do inicio esperou {espera[0]:.2f} s")
+    print(f"  query for 1 station issued 1 s after the start waited {espera[0]:.2f} s")
 
 
 def main() -> None:
     sk = spark.sql(f"SELECT station_sk FROM {DIM_ESTACAO} WHERE station_code = '{ESTACAO}' AND {ANO} BETWEEN first_year AND last_year").first().station_sk
     linhas = spark.table(FATO).count()
-    print(f"fato: {linhas} linhas, {tamanho(FATO)}, year {ANO}, estacao {ESTACAO} (station_sk {sk}), dia {DIA}")
+    print(f"fact: {linhas} rows, {tamanho(FATO)}, year {ANO}, station {ESTACAO} (station_sk {sk}), day {DIA}")
 
     spark.sql(f"DROP TABLE IF EXISTS {COPIA}")
     try:
-        medir("copiar a fato para a tabela de teste (DEEP CLONE)",
+        medir("copy the fact to the test table (DEEP CLONE)",
               f"CREATE TABLE {COPIA} DEEP CLONE {FATO} TBLPROPERTIES ('delta.autoOptimize.autoCompact' = 'false')")
         spark.sql(f"ALTER TABLE {COPIA} DISABLE PREDICTIVE OPTIMIZATION")
-        print(f"tamanho da copia: {tamanho(COPIA)}")
+        print(f"size of the copy: {tamanho(COPIA)}")
 
-        print(f"consulta de 1 dia, todas as estacoes: {formatar(consulta_do_dia(COPIA))} (a 1a inclui a partida)")
-        print(f"consulta de 1 dia, 1 estacao: {formatar(consulta_do_dia(COPIA, sk))}")
+        print(f"1 day query, all stations: {formatar(consulta_do_dia(COPIA))} (the 1st includes startup)")
+        print(f"1 day query, 1 station: {formatar(consulta_do_dia(COPIA, sk))}")
 
         gravadas, t = cronometrar(lambda: reprocessar_estacao(sk))
-        print(f"reprocessar {ESTACAO} de {ANO} (DELETE e append): {gravadas} linhas, {t:.2f} s")
+        print(f"reprocess {ESTACAO} of {ANO} (DELETE and append): {gravadas} rows, {t:.2f} s")
         gravadas, t = cronometrar(reprocessar_ano)
-        print(f"reprocessar o ano {ANO} inteiro por replaceWhere (a menor unidade do pipeline): {gravadas} linhas, {t:.2f} s")
+        print(f"reprocess the whole year {ANO} by replaceWhere (the smallest unit of the pipeline): {gravadas} rows, {t:.2f} s")
 
         inicio = time.perf_counter()
         spark.sql(f"DELETE FROM {COPIA} WHERE station_sk = {sk} AND observed_at_utc >= '{DIA}' AND observed_at_utc < date_add('{DIA}', 1)")
@@ -113,10 +113,10 @@ def main() -> None:
                 if "DELTA_CONCURRENT_WRITE" not in str(erro) or tentativa == 4:
                     raise
 
-        medir("ADD COLUMN sensor_novo float (anula as linhas antigas)", f"ALTER TABLE {COPIA} ADD COLUMN sensor_novo float")
+        medir("ADD COLUMN new_sensor float (nulls the old rows)", f"ALTER TABLE {COPIA} ADD COLUMN new_sensor float")
         medir("ADD COLUMN flag smallint NOT NULL DEFAULT 0", f"ALTER TABLE {COPIA} ADD COLUMN flag smallint NOT NULL DEFAULT 0")
         troca_de_tipo_com_leitor(sk)
-        medir("ADD CONSTRAINT CHECK (precip_mm >= 0) validando as linhas",
+        medir("ADD CONSTRAINT CHECK (precip_mm >= 0) validating the rows",
               f"ALTER TABLE {COPIA} ADD CONSTRAINT precip_nao_negativa CHECK (precip_mm >= 0)")
         antes = tamanho(COPIA)
         medir("UPDATE sensor_novo = 0 em todas as linhas (preencher o historico)", f"UPDATE {COPIA} SET sensor_novo = 0")

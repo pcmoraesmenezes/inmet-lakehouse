@@ -1,4 +1,4 @@
-"""Versiona as estacoes: uma versao nova so quando a posicao ou a altitude mudam alem do arredondamento."""
+"""Versions the stations: a new version only when position or altitude change by more than rounding."""
 import re
 
 import pandas as pd
@@ -11,9 +11,9 @@ STATION_CODE_PATTERN = re.compile(r"[A-Z]\d{3}")
 
 
 def station_key(station_code: str, first_year: int) -> int:
-    # Derivada de cod e first_year: acrescentar uma versão a uma estação não renumera as demais.
+    # Derived from code and first year: adding a version to a station does not renumber the others.
     if not STATION_CODE_PATTERN.fullmatch(station_code):
-        raise ValueError(f"codigo de estacao fora do padrao letra e tres digitos: {station_code!r}")
+        raise ValueError(f"station code outside the letter and three digits pattern: {station_code!r}")
     return ((ord(station_code[0]) - 64) * 1000 + int(station_code[1:])) * 10000 + first_year
 
 

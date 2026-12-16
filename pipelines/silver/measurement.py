@@ -1,4 +1,4 @@
-"""Prata: tipa e conforma a bronze em station_year e measurement, contando tudo o que descarta."""
+"""Silver: types and conforms bronze into station_year and measurement, counting everything it drops."""
 import sys
 from datetime import date, datetime
 from functools import reduce
@@ -21,10 +21,10 @@ BRONZE = "workspace.bronze.inmet_lines"
 ESTACAO = "workspace.silver.station_year"
 MEDICAO = "workspace.silver.measurement"
 QUARENTENA = "workspace.silver.quarantine"
-# Maximo de radiacao que chega ao topo da atmosfera em uma hora: 1361 W/m2 por 3600 s. Acima disso so a medida
-# e anulada, e o resto da linha segue.
+# Largest radiation that reaches the top of the atmosphere in one hour: 1361 W/m2 for 3600 s. Above it only the measure
+# is nulled, and the rest of the row goes on.
 LIMITE_RADIACAO_KJM2 = 5000
-# None reprocessa todos os anos da bronze; numa reentrega, só o ano entregue.
+# None reprocesses every bronze year; on a redelivery, only the delivered year.
 YEARS = None
 DATA_LINE = F.col("c00").rlike(r"^\d{4}[-/]\d{2}[-/]\d{2}$")
 ESQUEMA_ESTACAO = StructType([
@@ -35,7 +35,7 @@ ESQUEMA_ESTACAO = StructType([
 ])
 
 spark = SparkSession.builder.getOrCreate()
-# Hora do arquivo e UTC: com outro fuso de sessao o timestamp guardado deslocaria.
+# The file time is UTC: with another session time zone the stored timestamp would shift.
 spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 
@@ -90,8 +90,8 @@ def conferir_estacoes() -> bool:
     n, sem_fundacao = tabela.count(), tabela.filter(F.col("founded_on").isNull()).count()
     fora = tabela.filter(~F.col("in_state")).select("station_code", "name", "state", "year", "lat", "lon").orderBy("station_code", "year")
     ok = n == arquivos and sem_fundacao == 0
-    print(f"estacao_ano: {n} linhas para {arquivos} arquivos, {sem_fundacao} sem data de fundacao, "
-          f"{fora.count()} linhas com in_state falso, {'OK' if ok else 'DIVERGE'}")
+    print(f"station_year: {n} rows for {arquivos} files, {sem_fundacao} without a founding date, "
+          f"{fora.count()} rows with in_state false, {'OK' if ok else 'DIFFERENT'}")
     fora.show(50, truncate=False)
     return ok
 
@@ -120,11 +120,11 @@ def preparar(year: int):
 
 
 def com_motivos(df):
-    """Acrescenta em `reasons` o nome de cada regra que a linha descumpre, vazio quando passa."""
+    """Adds to `reasons` the name of each rule the row breaks, empty when it passes."""
     mesma_linha = Window.partitionBy("station_code", "observed_at_utc", *MEASURE_COLUMNS).orderBy("arquivo")
     mesma_hora = Window.partitionBy("station_code", "observed_at_utc")
     marcado = (df.withColumn("copia", F.row_number().over(mesma_linha) > 1)
-               # Copia identica sai sozinha; hora com valores diferentes sai inteira, porque nao ha como escolher.
+               # An identical copy leaves alone; an hour with different values leaves whole, as there is no way to choose.
                .withColumn("conflito", F.sum(F.when(~F.col("copia"), 1).otherwise(0)).over(mesma_hora) > 1))
     falhas = [F.when(~F.expr(regra), F.lit(name)) for name, regra in RULES.items()]
     falhas += [F.when(F.col("copia"), F.lit("linha_repetida")), F.when(F.col("conflito"), F.lit("hora_em_conflito"))]
@@ -139,7 +139,7 @@ def load_year(year: int) -> int:
     preparado = preparar(year)
     sem_data = preparado.filter(F.col("observed_at_utc").isNull()).count()
     if sem_data:
-        raise ValueError(f"{year}: {sem_data} linhas sem data e hora legivel")
+        raise ValueError(f"{year}: {sem_data} rows without a readable date and time")
     anuladas = preparado.filter(F.col("radiation_kj_m2") > LIMITE_RADIACAO_KJM2).count()
     limpo = preparado.withColumn(
         "radiation_kj_m2", F.when(F.col("radiation_kj_m2") > LIMITE_RADIACAO_KJM2, F.lit(None)).otherwise(F.col("radiation_kj_m2")))
@@ -149,7 +149,7 @@ def load_year(year: int) -> int:
     gravar_ano(reprovadas, QUARENTENA, year)
     na_quarentena, total = spark.table(QUARENTENA).filter(F.col("year") == year).count(), marcado.count()
     if na_quarentena > MAX_QUARANTINE_FRACTION * total:
-        raise ValueError(f"{year}: {na_quarentena} de {total} linhas reprovadas, ano nao publicado; ver {QUARENTENA}")
+        raise ValueError(f"{year}: {na_quarentena} of {total} rows rejected, year not published; see {QUARENTENA}")
     gravar_ano(marcado.filter(F.col("reasons") == "").drop("reasons"), MEDICAO, year)
     return anuladas
 
@@ -165,11 +165,11 @@ def conferir_ano(year: int, anuladas: int) -> bool:
                             for i, name in zip(range(2, 19), MEASURE_COLUMNS)]).first()
     nulos = prata.unionByName(quarentena.drop("reasons")).agg(*[F.sum(F.when(F.col(name).isNull(), 1).otherwise(0)).alias(name)
                         for name in MEASURE_COLUMNS]).first()
-    # Linha sem medida tem todas as medidas ausentes, entao cada medida (fora a radiacao, que tambem anula o excesso) fecha a conta.
+    # A row without a measure has every measure missing, so each measure (except radiation, which also nulls the excess) closes the count.
     contas = all(ausentes[n] == nulos[n] + sem_medidas for n in MEASURE_COLUMNS if n != "radiation_kj_m2")
     ok = contas and duplicadas == 0
-    print(f"{year}: bronze {na_bronze}, prata {na_prata}, sem medida {sem_medidas}, quarentena {na_quarentena}, "
-          f"radiacao anulada {anuladas}, duplicadas {duplicadas}, contas das medidas {'OK' if contas else 'DIVERGEM'}")
+    print(f"{year}: bronze {na_bronze}, silver {na_prata}, without measure {sem_medidas}, quarantine {na_quarentena}, "
+          f"radiation nulled {anuladas}, duplicated {duplicadas}, measure counts {'OK' if contas else 'DIFFERENT'}")
     return ok
 
 
@@ -179,9 +179,9 @@ def main() -> None:
     criar_tabela_medicao()
     for year in YEARS or sorted(r.year for r in spark.table(BRONZE).select("year").distinct().collect()):
         resultados.append(conferir_ano(year, load_year(year)))
-    print(f"\nsilver_medicao: {spark.table(MEDICAO).count()} linhas")
+    print(f"\nsilver.measurement: {spark.table(MEDICAO).count()} rows")
     if not all(resultados):
-        raise SystemExit("a prata nao fecha com a bronze em algum ponto")
+        raise SystemExit("silver does not match bronze at some point")
 
 
 if __name__ == "__main__":

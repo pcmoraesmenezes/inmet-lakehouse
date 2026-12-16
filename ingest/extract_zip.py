@@ -1,4 +1,4 @@
-"""Extrai do zip do raw os CSV de um ano para o volume, conferindo o sha256 contra o manifesto."""
+"""Extracts the CSV files of a year from the raw zip to the volume, checking the sha256 against the manifest."""
 import hashlib
 import json
 import zipfile
@@ -24,7 +24,7 @@ def extract_year(raw: Path, year: int, registro: dict, destino: Path, state: str
     zip_path = raw / registro["arquivo"]
     obtido = sha256(zip_path)
     if obtido != registro["sha256"]:
-        raise ValueError(f"{registro['arquivo']} diverge do manifesto: sha256 {obtido[:16]} contra {registro['sha256'][:16]}")
+        raise ValueError(f"{registro['arquivo']} differs from the manifest: sha256 {obtido[:16]} against {registro['sha256'][:16]}")
     pasta = destino / str(year)
     pasta.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(zip_path) as z:

@@ -1,4 +1,4 @@
-"""EDA da estrutura dos CSV de MG: esquema, formatos, ausentes, chave e cobertura, sem corrigir nada."""
+"""Exploratory analysis of the MG CSV structure: schema, formats, missing values, key and coverage, fixing nothing."""
 import json
 import re
 import unicodedata
@@ -106,59 +106,59 @@ def ler_arquivo(caminho: Path, year: int) -> dict:
 
 def resumo(registros: list[dict]) -> None:
     anos = sorted({r["year"] for r in registros})
-    print(f"arquivos: {len(registros)}, anos: {anos[0]}-{anos[-1]}\n")
+    print(f"files: {len(registros)}, years: {anos[0]}-{anos[-1]}\n")
 
-    print("1. TABELA (por ano: codificacao, CRLF, linhas de metadados, colunas)")
+    print("1. TABLE (per year: encoding, CRLF, metadata lines, columns)")
     for a in anos:
         rs = [r for r in registros if r["year"] == a]
         print(f"  {a}: {dict(Counter(r['codificacao'] for r in rs))} crlf={sum(r['crlf'] for r in rs)}/{len(rs)} "
               f"meta={sorted({r['tamanho_meta'] for r in rs})} colunas={sorted({r['n_colunas'] for r in rs})}")
 
-    print("\n2. ESQUEMA (assinatura do cabecalho: bruta e sem acento/caixa)")
+    print("\n2. SCHEMA (header signature: raw and without accents or case)")
     bruta: dict[tuple, set] = defaultdict(set)
     norm: dict[tuple, set] = defaultdict(set)
     for r in registros:
         bruta[tuple(r["colunas"])].add(r["year"])
         norm[tuple(sem_acento(c) for c in r["colunas"])].add(r["year"])
-    print(f"  versoes brutas: {len(bruta)}; versoes depois de tirar acento e caixa: {len(norm)}")
+    print(f"  raw versions: {len(bruta)}; versions after removing accents and case: {len(norm)}")
     for i, (sig, an) in enumerate(sorted(bruta.items(), key=lambda kv: min(kv[1])), 1):
-        print(f"  bruta {i}: anos {sorted(an)}")
+        print(f"  raw {i}: years {sorted(an)}")
     base = sorted(norm.items(), key=lambda kv: -len(kv[1]))[0][0]
     for sig, an in norm.items():
         if sig != base:
             dif = [(a, b) for a, b in zip(base, sig) if a != b]
-            print(f"  normalizada diferente em {sorted(an)}: {dif[:4]}")
-    print("  rotulos de metadados por ano:", {a: sorted({tuple(r['rotulos_meta'][:1] + r['rotulos_meta'][-1:]) for r in registros if r['year'] == a}) for a in anos[:1] + anos[-1:]})
+            print(f"  normalised differs in {sorted(an)}: {dif[:4]}")
+    print("  metadata labels per year:", {a: sorted({tuple(r['rotulos_meta'][:1] + r['rotulos_meta'][-1:]) for r in registros if r['year'] == a}) for a in anos[:1] + anos[-1:]})
 
-    print("\n3. FORMATO por ano (data / hora / linhas com ponto decimal)")
+    print("\n3. FORMAT per year (date / time / rows with a decimal point)")
     for a in anos:
         rs = [r for r in registros if r["year"] == a]
         d = sum((Counter(r["datas"]) for r in rs), Counter())
         h = sum((Counter(r["horas"]) for r in rs), Counter())
         print(f"  {a}: data {dict(d)} hora {dict(h)} ponto_decimal={sum(r['ponto_decimal'] for r in rs)}")
 
-    print("\n4. AUSENTES por ano (% das celulas de medida: vazio / -9999 / texto)")
+    print("\n4. MISSING per year (% of measure cells: empty / -9999 / text)")
     for a in anos:
         c = sum((Counter(r["celulas"]) for r in registros if r["year"] == a), Counter())
         t = sum(c.values())
         print(f"  {a}: vazio {100*c['vazio']/t:5.1f}%  -9999 {100*c['-9999']/t:5.1f}%  texto {100*c['texto']/t:4.2f}%  numero {100*c['numero']/t:5.1f}%")
     tokens = sum((Counter(r["nao_numericos"]) for r in registros), Counter())
-    print("  tokens nao numericos mais comuns:", tokens.most_common(5))
+    print("  most common non numeric tokens:", tokens.most_common(5))
 
     print("\n5. CHAVE (codigo + data/hora)")
-    print(f"  linhas duplicadas pela chave normalizada: {sum(r['duplicadas'] for r in registros)}; linhas desalinhadas: {sum(r['desalinhadas'] for r in registros)}")
+    print(f"  rows duplicated by the normalised key: {sum(r['duplicadas'] for r in registros)}; misaligned rows: {sum(r['desalinhadas'] for r in registros)}")
     ruim = [(r["year"], r["station_code"], r["cod_cabecalho"]) for r in registros if r["station_code"] != r["cod_cabecalho"]]
-    print(f"  codigo do cabecalho diferente do nome do arquivo: {len(ruim)} {ruim[:5]}")
+    print(f"  header code different from the file name: {len(ruim)} {ruim[:5]}")
 
-    print("\n6. COBERTURA (linhas contra horas esperadas pelo periodo do nome)")
+    print("\n6. COVERAGE (rows against the hours expected from the period in the name)")
     for a in anos:
         rs = [r for r in registros if r["year"] == a]
         falta = sum(max(r["esperadas"] - r["linhas"], 0) for r in rs)
         sobra = sum(max(r["linhas"] - r["esperadas"], 0) for r in rs)
         iguais = sum(r["linhas"] == r["esperadas"] for r in rs)
-        print(f"  {a}: iguais {iguais}/{len(rs)}, linhas faltando {falta}, linhas a mais {sobra}")
+        print(f"  {a}: equal {iguais}/{len(rs)}, missing rows {falta}, extra rows {sobra}")
 
-    print("\n7. METADADOS DA ESTACAO ao longo dos anos")
+    print("\n7. STATION METADATA over the years")
     por_cod: dict[str, list[dict]] = defaultdict(list)
     for r in registros:
         por_cod[r["station_code"]].append(r)
@@ -168,7 +168,7 @@ def resumo(registros: list[dict]) -> None:
             vs = [r[campo] for r in rs if r[campo] is not None]
             if len(set(vs)) > 1:
                 has_moved.append((station_code, max(vs) - min(vs)))
-        print(f"  {campo}: {len(has_moved)} de {len(por_cod)} estacoes com mais de um valor; maior variacao {max((d for _, d in has_moved), default=0):.5f}")
+        print(f"  {campo}: {len(has_moved)} of {len(por_cod)} stations with more than one value; largest change {max((d for _, d in has_moved), default=0):.5f}")
 
 
 def main() -> None:

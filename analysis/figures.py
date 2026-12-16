@@ -1,4 +1,4 @@
-"""Figuras e frases da analise da bronze, cada degrau com uma pergunta, um grafico e uma frase-resposta."""
+"""Figures and sentences of the bronze analysis, each step with a question, a chart and a sentence that answers it."""
 import matplotlib
 
 matplotlib.use("Agg")
@@ -13,25 +13,25 @@ from core.transform import DAY_HOURS_UTC, NIGHT_HOURS_UTC  # noqa: F401
 
 NOMES = {
     "c02": "Chuva (mm)",
-    "c03": "Pressão na estação (mB)",
-    "c04": "Pressão máxima na hora (mB)",
-    "c05": "Pressão mínima na hora (mB)",
-    "c06": "Radiação solar (kJ/m²)",
-    "c07": "Temperatura do ar (°C)",
-    "c08": "Ponto de orvalho (°C)",
-    "c09": "Temperatura máxima na hora (°C)",
-    "c10": "Temperatura mínima na hora (°C)",
-    "c11": "Orvalho máximo na hora (°C)",
-    "c12": "Orvalho mínimo na hora (°C)",
-    "c13": "Umidade máxima na hora (%)",
-    "c14": "Umidade mínima na hora (%)",
-    "c15": "Umidade do ar (%)",
-    "c16": "Direção do vento (graus)",
-    "c17": "Rajada de vento (m/s)",
-    "c18": "Velocidade do vento (m/s)",
+    "c03": "Station pressure (mB)",
+    "c04": "Maximum pressure in the hour (mB)",
+    "c05": "Minimum pressure in the hour (mB)",
+    "c06": "Solar radiation (kJ/m²)",
+    "c07": "Air temperature (°C)",
+    "c08": "Dew point (°C)",
+    "c09": "Maximum temperature in the hour (°C)",
+    "c10": "Minimum temperature in the hour (°C)",
+    "c11": "Maximum dew point in the hour (°C)",
+    "c12": "Minimum dew point in the hour (°C)",
+    "c13": "Maximum humidity in the hour (%)",
+    "c14": "Minimum humidity in the hour (%)",
+    "c15": "Air humidity (%)",
+    "c16": "Wind direction (degrees)",
+    "c17": "Wind gust (m/s)",
+    "c18": "Wind speed (m/s)",
 }
 MEDIDAS = list(NOMES)
-ROTULO_AUSENTE = {**NOMES, "c06": "Radiação solar de dia (kJ/m²)", "c06n": "Radiação solar de noite (kJ/m²)"}
+ROTULO_AUSENTE = {**NOMES, "c06": "Daytime solar radiation (kJ/m²)", "c06n": "Night solar radiation (kJ/m²)"}
 TETO_COR_AUSENTE = 30
 COR = {"neutro": "#8e99a8", "alerta": "#c8372d", "linha": "#2f6f9f", "fundo": "#eef1f5",
        "borda": "#b6bec9", "texto": "#2b2f36", "suave": "#5d6673"}
@@ -88,18 +88,18 @@ def figura_posicoes(est: pd.DataFrame, caminho: str) -> str:
     pos = pos.assign(em_mg=[geo.dentro(lo, la, aneis) for la, lo in zip(pos.lat, pos.lon)])
     dentro, fora = pos[pos.em_mg], pos[~pos.em_mg]
     anos = f"{int(est.year.min())} a {int(est.year.max())}"
-    fig = _folha("Onde ficam as estações do INMET em Minas Gerais?",
-                 f"{len(pos)} estações automáticas, cada uma na posição do seu year mais recente ({anos})", (10, 8.6))
+    fig = _folha("Where are the INMET stations in Minas Gerais?",
+                 f"{len(pos)} automatic stations, each at the position of its most recent year ({anos})", (10, 8.6))
     ax = fig.add_axes([0.03, 0.04, 0.94, 0.80])
     _mapa_de_mg(ax, aneis)
     ax.scatter(dentro.lon, dentro.lat, s=55, color=COR["linha"], edgecolor="white", linewidth=0.8, zorder=3)
     if len(fora):
         r = fora.iloc[0]
-        ax.text(0.0, 0.0, f"Fora do mapa: {r.station_code} {r['name']}, coordenadas fora de MG (lat {r.lat:.1f}, lon {r.lon:.1f})",
+        ax.text(0.0, 0.0, f"Off the map: {r.station_code} {r['name']}, coordinates outside MG (lat {r.lat:.1f}, lon {r.lon:.1f})",
                 transform=ax.transAxes, fontsize=11, color=COR["alerta"], va="bottom")
     fig.savefig(caminho, dpi=150, facecolor="white")
     plt.close(fig)
-    return f"{len(dentro)} de {len(pos)} estações têm coordenadas dentro de MG; {len(fora)} tem coordenadas fora de MG."
+    return f"{len(dentro)} of {len(pos)} stations have coordinates inside MG; {len(fora)} has coordinates outside MG."
 
 
 def figura_deslocamentos(est: pd.DataFrame, caminho: str) -> str:
@@ -108,8 +108,8 @@ def figura_deslocamentos(est: pd.DataFrame, caminho: str) -> str:
     moveram = desl[desl.km > LIMITE_DESLOCAMENTO_KM].sort_values("km", ascending=False)
     em_mg = pd.Series([geo.dentro(lo, la, aneis) for la, lo in zip(desl.lat1, desl.lon1)], index=desl.index)
     ficaram = desl[(desl.km <= LIMITE_DESLOCAMENTO_KM) & em_mg]
-    fig = _folha("Quais estações mudaram de lugar?",
-                 f"{len(desl)} estações; seta do primeiro ao último ano de cada uma, só as que se deslocaram mais de {LIMITE_DESLOCAMENTO_KM} km",
+    fig = _folha("Which stations changed place?",
+                 f"{len(desl)} stations; arrow from the first to the last year of each, only those that moved more than {LIMITE_DESLOCAMENTO_KM} km",
                  (10, 8.6))
     ax = fig.add_axes([0.03, 0.04, 0.94, 0.80])
     _mapa_de_mg(ax, aneis)
@@ -121,10 +121,10 @@ def figura_deslocamentos(est: pd.DataFrame, caminho: str) -> str:
     fig.savefig(caminho, dpi=150, facecolor="white")
     plt.close(fig)
     if moveram.empty:
-        return f"Nenhuma das {len(desl)} estações mudou mais de {LIMITE_DESLOCAMENTO_KM} km de lugar."
+        return f"None of the {len(desl)} stations moved more than {LIMITE_DESLOCAMENTO_KM} km."
     maior = moveram.iloc[0]
-    return (f"{len(moveram)} de {len(desl)} estações mudaram mais de {LIMITE_DESLOCAMENTO_KM} km de lugar; "
-            f"a maior mudança foi de {maior.km:.0f} km ({maior.station_code}).")
+    return (f"{len(moveram)} of {len(desl)} stations moved more than {LIMITE_DESLOCAMENTO_KM} km; "
+            f"the largest move was {maior.km:.0f} km ({maior.station_code}).")
 
 
 def _percentual_por_variavel(ausentes: pd.DataFrame) -> pd.DataFrame:
@@ -139,8 +139,8 @@ def figura_ausentes(ausentes: pd.DataFrame, caminho: str) -> str:
     pct = pct.loc[geral.index]
     horas = int(ausentes.groupby("year").linhas.max().sum())
     anos = list(pct.columns)
-    fig = _folha("Quanto de cada medida falta, ano a ano?",
-                 f"{milhar(horas)} horas de estação em MG, {anos[0]} a {anos[-1]}; % das horas sem medida (a radiação é contada separada, de dia e de noite)", (12.5, 9))
+    fig = _folha("How much of each measure is missing, year by year?",
+                 f"{milhar(horas)} station hours in MG, {anos[0]} to {anos[-1]}; % of hours without a measure (radiation is counted apart, day and night)", (12.5, 9))
     ax = fig.add_axes([0.30, 0.06, 0.66, 0.78])
     teto = TETO_COR_AUSENTE
     ax.imshow(pct.values, cmap="Reds", vmin=0, vmax=teto, aspect="auto")
@@ -160,15 +160,15 @@ def figura_ausentes(ausentes: pd.DataFrame, caminho: str) -> str:
     noite = geral["c06n"]
     comuns = geral.drop("c06n")
     mais, menos = comuns.index[0], comuns.index[-1]
-    return (f"A radiação fica sem medida em {noite:.0f}% das horas da noite; fora isso, a medida que mais falta é "
-            f"{ROTULO_AUSENTE[mais]} ({comuns[mais]:.0f}% das horas) e a que menos falta é {ROTULO_AUSENTE[menos]} ({comuns[menos]:.0f}%).")
+    return (f"Radiation has no measure in {noite:.0f}% of the night hours; apart from that, the measure missing most is "
+            f"{ROTULO_AUSENTE[mais]} ({comuns[mais]:.0f}% of hours) and the one missing least is {ROTULO_AUSENTE[menos]} ({comuns[menos]:.0f}%).")
 
 
 def figura_valores_tipicos(faixas: pd.DataFrame, caminho: str) -> str:
     anos = sorted(faixas.year.unique())
-    fig = _folha("O valor típico de cada medida mudou ao longo dos anos?",
-                 f"mediana de cada ano e faixa com 98% dos valores, só horas com medida; MG, {anos[0]} a {anos[-1]}; "
-                 "tracejado: 2019, quando o formato do arquivo mudou", (15, 10))
+    fig = _folha("Did the typical value of each measure change over the years?",
+                 f"median of each year and band with 98% of the values, measured hours only; MG, {anos[0]} to {anos[-1]}; "
+                 "dashed line: 2019, when the file format changed", (15, 10))
     saltos = []
     for k, station_code in enumerate(MEDIDAS):
         ax = fig.add_axes([0.04 + (k % 4) * 0.24, 0.74 - (k // 4) * 0.175, 0.20, 0.11])
@@ -187,8 +187,8 @@ def figura_valores_tipicos(faixas: pd.DataFrame, caminho: str) -> str:
     plt.close(fig)
     salto, station_code, g = max(saltos, key=lambda s: s[0])
     menor, maior = g.loc[g.mediana.idxmin()], g.loc[g.mediana.idxmax()]
-    return (f"A mediana de cada medida varia no máximo {salto:.0%} da sua faixa de valores entre os anos; "
-            f"o maior caso é {NOMES[station_code]}, de {menor.mediana:.1f} em {int(menor.year)} a {maior.mediana:.1f} em {int(maior.year)}.")
+    return (f"The median of each measure changes at most {salto:.0%} of its value range between years; "
+            f"the largest case is {NOMES[station_code]}, from {menor.mediana:.1f} in {int(menor.year)} to {maior.mediana:.1f} in {int(maior.year)}.")
 
 
 def figura_altitude_temperatura(temp: pd.DataFrame, caminho: str) -> str:
@@ -199,24 +199,24 @@ def figura_altitude_temperatura(temp: pd.DataFrame, caminho: str) -> str:
     fora = base[residuo.abs() > DESVIO_TEMPERATURA_C]
     dentro = base.drop(fora.index)
     por_km = -angular * 1000
-    fig = _folha("A temperatura cai com a altitude como a física espera?",
-                 f"{len(base)} estações em {year}; temperatura média do ano contra a altitude; "
-                 f"só estações com ao menos {COBERTURA_MINIMA:.0%} das horas medidas", (10, 8))
+    fig = _folha("Does temperature fall with altitude as physics expects?",
+                 f"{len(base)} stations in {year}; mean temperature of the year against altitude; "
+                 f"only stations with at least {COBERTURA_MINIMA:.0%} of the hours measured", (10, 8))
     ax = fig.add_axes([0.10, 0.10, 0.86, 0.74])
     x = np.array([base.alt.min(), base.alt.max()])
-    ax.plot(x, angular * x + linear, color=COR["linha"], linewidth=2, label=f"observado: {por_km:.1f} °C por 1000 m")
+    ax.plot(x, angular * x + linear, color=COR["linha"], linewidth=2, label=f"observed: {por_km:.1f} °C per 1000 m")
     ax.plot(x, (angular * x.mean() + linear) - (GRADIENTE_PADRAO_C_POR_KM / 1000) * (x - x.mean()), color=COR["borda"],
-            linewidth=2, linestyle="--", label=f"esperado: {GRADIENTE_PADRAO_C_POR_KM:.1f} °C por 1000 m")
+            linewidth=2, linestyle="--", label=f"expected: {GRADIENTE_PADRAO_C_POR_KM:.1f} °C per 1000 m")
     ax.scatter(dentro.alt, dentro.temp_media, s=50, color=COR["neutro"], zorder=3)
     ax.scatter(fora.alt, fora.temp_media, s=60, color=COR["alerta"], zorder=4)
     for r in fora.itertuples():
         ax.annotate(r.station_code, (r.alt, r.temp_media), xytext=(6, 5), textcoords="offset points", fontsize=10.5, color=COR["alerta"])
     ax.set_xlabel("Altitude (m)", fontsize=12)
-    ax.set_ylabel("Temperatura média do ano (°C)", fontsize=12)
+    ax.set_ylabel("Mean temperature of the year (°C)", fontsize=12)
     ax.legend(frameon=False, fontsize=11, loc="upper right")
     for lado in ("top", "right"):
         ax.spines[lado].set_visible(False)
     fig.savefig(caminho, dpi=150, facecolor="white")
     plt.close(fig)
-    return (f"A temperatura cai {por_km:.1f} °C a cada 1000 m (a atmosfera padrão cai {GRADIENTE_PADRAO_C_POR_KM:.1f}); "
-            f"{len(fora)} estações ficam a mais de {DESVIO_TEMPERATURA_C} °C da tendência.")
+    return (f"Temperature falls {por_km:.1f} °C every 1000 m (the standard atmosphere falls {GRADIENTE_PADRAO_C_POR_KM:.1f}); "
+            f"{len(fora)} stations are more than {DESVIO_TEMPERATURA_C} °C away from the trend.")

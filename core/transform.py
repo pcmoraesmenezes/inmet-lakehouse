@@ -1,4 +1,4 @@
-"""Transforma: converte o texto bruto nos tipos do DW rigido, nos formatos V1, V2 e V3."""
+"""Transform: converts the raw text into the types of the rigid warehouse, for the V1, V2 and V3 formats."""
 from datetime import datetime
 
 MEASURE_COLUMNS = [
@@ -40,7 +40,7 @@ def pick_format(texto: str, formatos: tuple[str, ...]) -> str:
             return formato
         except ValueError:
             continue
-    raise ValueError(f"formato de data desconhecido: {texto!r}")
+    raise ValueError(f"unknown date format: {texto!r}")
 
 
 def transformar(metadados: list[str], dados: list[list[str]]) -> tuple[tuple, list[tuple]]:

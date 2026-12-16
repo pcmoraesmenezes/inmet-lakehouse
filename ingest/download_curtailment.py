@@ -1,6 +1,6 @@
-"""Baixa do ONS o corte de geração eólica e solar, um arquivo por mês, registrando cada um no manifesto.
+"""Downloads wind and solar curtailment from ONS, one file per month, recording each one in the manifest.
 
-Arquivo que não mudou na origem desde o último download é pulado, então rodar de novo retoma o que faltou.
+A file unchanged at the source since the last download is skipped, so running again picks up what is missing.
 """
 import sys
 from pathlib import Path
@@ -13,12 +13,12 @@ from ingest.source import baixados, download_if_changed
 RAW = Path("/Volumes/workspace/inmet/raw/ons_corte")
 MANIFEST = RAW / "manifest.jsonl"
 PORTAL = "https://ons-aws-prod-opendata.s3.amazonaws.com/dataset/"
-# O primeiro mês é o primeiro que o ONS publica de cada fonte.
+# The first month is the first one ONS publishes for each source.
 SOURCES = {
     "eolica": ("restricao_coff_eolica_tm/RESTRICAO_COFF_EOLICA", (2021, 10)),
     "solar": ("restricao_coff_fotovoltaica_tm/RESTRICAO_COFF_FOTOVOLTAICA", (2024, 4)),
 }
-# Acompanha o fim da geração por usina já carregada.
+# Follows the end of the plant generation already loaded.
 LAST_MONTH = (2024, 12)
 
 
@@ -34,7 +34,7 @@ def main() -> None:
     RAW.mkdir(parents=True, exist_ok=True)
     ja = baixados(MANIFEST)
     total = sum(download_if_changed(url, RAW, MANIFEST, ja, {"fonte": fonte, "year": year}) for fonte, year, url in arquivos())
-    print(f"baixados nesta execução: {total / 1e6:.1f} MB")
+    print(f"downloaded in this run: {total / 1e6:.1f} MB")
 
 
 if __name__ == "__main__":

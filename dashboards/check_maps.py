@@ -1,6 +1,6 @@
-"""Os dois mapas do painel no lake: tempo, impressão digital e o SQL de cada conjunto de dados do painel AI/BI.
+"""The two dashboard maps on the lake: time, fingerprint and the SQL of each AI/BI dataset.
 
-Copiar as linhas 'mapa' para comparar com as de analysis.maps, que lê o Postgres.
+Copy the 'map' lines to compare with those of analysis.maps, which reads Postgres.
 """
 import sys
 from pathlib import Path
@@ -20,8 +20,8 @@ spark = SparkSession.builder.getOrCreate()
 spark.conf.set("spark.sql.session.timeZone", "UTC")
 for mapa in MAPAS:
     sql = sql_por_estacao(mapa, "lakehouse", ORIGENS["lakehouse"], ANO)
-    print(f"mapa {mapa.arquivo} {resumo_do_mapa([tuple(r) for r in spark.sql(sql).collect()])}")
+    print(f"map {mapa.arquivo} {resumo_do_mapa([tuple(r) for r in spark.sql(sql).collect()])}")
     medida = medir_consulta(lambda: len(spark.sql(sql).collect()))
-    print(f"tempo {mapa.arquivo} p95 {medida['p95_s']} s, {'passa de 10 s' if medida['passa_de_10s'] else 'ate 10 s'}")
+    print(f"time {mapa.arquivo} p95 {medida['p95_s']} s, {'over 10 s' if medida['passa_de_10s'] else 'within 10 s'}")
     print(f"-- {mapa.pergunta}\nSELECT name AS estacao, state, latitude, longitude, ROUND(valor, 2) AS valor "
           f"FROM ({sql}) t WHERE valor >= {mapa.suspeito_abaixo_de}\n")
