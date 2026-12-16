@@ -17,33 +17,33 @@ def station_key(station_code: str, first_year: int) -> int:
     return ((ord(station_code[0]) - 64) * 1000 + int(station_code[1:])) * 10000 + first_year
 
 
-def nativo(valor):
-    valor = valor.item() if hasattr(valor, "item") else valor
-    return None if valor is None or (isinstance(valor, float) and valor != valor) else valor
+def to_native(value):
+    value = value.item() if hasattr(value, "item") else value
+    return None if value is None or (isinstance(value, float) and value != value) else value
 
 
-def has_moved(referencia, atual) -> bool:
-    posicao_m = 1000 * geo.distance_km(referencia.lat, referencia.lon, atual.lat, atual.lon)
-    altitude_mudou = (pd.notna(referencia.alt) and pd.notna(atual.alt)
-                      and abs(referencia.alt - atual.alt) > ALTITUDE_LIMIT_M)
-    return posicao_m > POSITION_LIMIT_M or altitude_mudou
+def has_moved(reference, current) -> bool:
+    position_m = 1000 * geo.distance_km(reference.lat, reference.lon, current.lat, current.lon)
+    altitude_moved = (pd.notna(reference.alt) and pd.notna(current.alt)
+                      and abs(reference.alt - current.alt) > ALTITUDE_LIMIT_M)
+    return position_m > POSITION_LIMIT_M or altitude_moved
 
 
-def build_versions(estacoes: pd.DataFrame) -> pd.DataFrame:
-    linhas = []
-    for station_code, grupo in estacoes.sort_values("year").groupby("station_code"):
-        versoes: list[dict] = []
-        for registro in grupo.itertuples():
-            if versoes and not has_moved(versoes[-1]["referencia"], registro):
-                versoes[-1].update(last_year=registro.year, registro=registro)
+def build_versions(stations: pd.DataFrame) -> pd.DataFrame:
+    rows = []
+    for station_code, group_rows in stations.sort_values("year").groupby("station_code"):
+        versions: list[dict] = []
+        for record in group_rows.itertuples():
+            if versions and not has_moved(versions[-1]["reference"], record):
+                versions[-1].update(last_year=record.year, record=record)
             else:
-                versoes.append(dict(first_year=registro.year, last_year=registro.year, referencia=registro, registro=registro))
-        ultimo = grupo.iloc[-1]
-        for i, v in enumerate(versoes):
-            r = v["registro"]
-            linhas.append(dict(station_code=station_code, name=ultimo["name"], state=ultimo.state, region=ultimo.region, lat=r.lat, lon=r.lon,
-                               alt=r.alt, founded_on=ultimo.founded_on, first_year=int(v["first_year"]),
-                               last_year=int(v["last_year"]), atual=i == len(versoes) - 1))
-    dimensao = pd.DataFrame(linhas).sort_values(["station_code", "first_year"]).reset_index(drop=True)
-    dimensao.insert(0, "station_sk", [station_key(c, a) for c, a in zip(dimensao.station_code, dimensao.first_year)])
-    return dimensao
+                versions.append(dict(first_year=record.year, last_year=record.year, reference=record, record=record))
+        latest = group_rows.iloc[-1]
+        for i, v in enumerate(versions):
+            r = v["record"]
+            rows.append(dict(station_code=station_code, name=latest["name"], state=latest.state, region=latest.region, lat=r.lat, lon=r.lon,
+                               alt=r.alt, founded_on=latest.founded_on, first_year=int(v["first_year"]),
+                               last_year=int(v["last_year"]), is_current=i == len(versions) - 1))
+    dimension_table = pd.DataFrame(rows).sort_values(["station_code", "first_year"]).reset_index(drop=True)
+    dimension_table.insert(0, "station_sk", [station_key(c, a) for c, a in zip(dimension_table.station_code, dimension_table.first_year)])
+    return dimension_table

@@ -10,15 +10,15 @@ sys.path.insert(0, str(ROOT))
 
 from pyspark.sql import SparkSession
 
-from core.fingerprint import SUMS, resumo
+from core.fingerprint import SUMS, summary
 
 YEARS = [2023, 2024, 2025]
-FATO = "workspace.gold.fact_measurement_hourly"
-DIM_ESTACAO = "workspace.gold.dim_station"
+FACT = "workspace.gold.fact_measurement_hourly"
+DIM_STATION = "workspace.gold.dim_station"
 
 spark = SparkSession.builder.getOrCreate()
-registros = spark.sql(
-    f"SELECT d.station_code, f.year, count(*), {SUMS['lakehouse']} FROM {FATO} f JOIN {DIM_ESTACAO} d USING (station_sk) "
+records = spark.sql(
+    f"SELECT d.station_code, f.year, count(*), {SUMS['lakehouse']} FROM {FACT} f JOIN {DIM_STATION} d USING (station_sk) "
     f"WHERE f.year IN ({', '.join(map(str, YEARS))}) GROUP BY d.station_code, f.year").collect()
-for year, texto in resumo([tuple(r) for r in registros]).items():
-    print(f"run {year} {texto}")
+for year, text in summary([tuple(r) for r in records]).items():
+    print(f"run {year} {text}")

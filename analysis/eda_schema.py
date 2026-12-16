@@ -8,176 +8,176 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MG_CSV_DIR = ROOT / "work" / "csv_mg"
-SAIDA = ROOT / "work" / "eda_schema.json"
-NOME = re.compile(r"INMET_\w+_MG_(?P<station_code>[A-Z]\d+)_.+_(?P<ini>\d\d-\d\d-\d{4})_A_(?P<fim>\d\d-\d\d-\d{4})\.CSV", re.I)
-DATA_ISO = re.compile(r"\d{4}-\d\d-\d\d")
-DATA_BARRA = re.compile(r"\d{4}/\d\d/\d\d")
-HORA_DOIS_PONTOS = re.compile(r"\d\d:\d\d")
-HORA_UTC = re.compile(r"\d{4} UTC")
+OUTPUT = ROOT / "work" / "eda_schema.json"
+FILE_NAME = re.compile(r"INMET_\w+_MG_(?P<station_code>[A-Z]\d+)_.+_(?P<start_text>\d\d-\d\d-\d{4})_A_(?P<end>\d\d-\d\d-\d{4})\.CSV", re.I)
+ISO_DATE = re.compile(r"\d{4}-\d\d-\d\d")
+SLASH_DATE = re.compile(r"\d{4}/\d\d/\d\d")
+COLON_TIME = re.compile(r"\d\d:\d\d")
+UTC_TIME = re.compile(r"\d{4} UTC")
 
 
-def sem_acento(texto: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFD", texto) if unicodedata.category(c) != "Mn").upper()
+def strip_accents(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn").upper()
 
 
-def numero(texto: str) -> float | None:
+def as_number(text: str) -> float | None:
     try:
-        return float(texto.replace(",", "."))
+        return float(text.replace(",", "."))
     except ValueError:
         return None
 
 
-def dias(ini: str, fim: str) -> int:
-    d, m, a = (int(x) for x in ini.split("-"))
-    d2, m2, a2 = (int(x) for x in fim.split("-"))
-    return (date(a2, m2, d2) - date(a, m, d)).days + 1
+def days(start_text: str, end: str) -> int:
+    d, m, a = (int(x) for x in start_text.split("-"))
+    d2, m2, x0 = (int(x) for x in end.split("-"))
+    return (date(x0, m2, d2) - date(a, m, d)).days + 1
 
 
-def classe_data(v: str) -> str:
-    return "iso" if DATA_ISO.fullmatch(v) else "barra" if DATA_BARRA.fullmatch(v) else "outra"
+def date_type(v: str) -> str:
+    return "iso" if ISO_DATE.fullmatch(v) else "bar" if SLASH_DATE.fullmatch(v) else "other"
 
 
-def classe_hora(v: str) -> str:
-    return "hh:mm" if HORA_DOIS_PONTOS.fullmatch(v) else "hhmm UTC" if HORA_UTC.fullmatch(v) else "outra"
+def time_type(v: str) -> str:
+    return "hh:mm" if COLON_TIME.fullmatch(v) else "hhmm UTC" if UTC_TIME.fullmatch(v) else "other"
 
 
-def chave_normalizada(data: str, hora: str) -> str:
-    return data.replace("/", "-") + " " + hora.replace(":", "").replace(" UTC", "")
+def normalized_key(calendar_date: str, hour: str) -> str:
+    return calendar_date.replace("/", "-") + " " + hour.replace(":", "").replace(" UTC", "")
 
 
-def ler_arquivo(caminho: Path, year: int) -> dict:
-    bruto = caminho.read_bytes()
+def read_file(path: Path, year: int) -> dict:
+    raw_data = path.read_bytes()
     try:
-        texto, codificacao = bruto.decode("utf-8"), "utf-8"
+        text, encoding_name = raw_data.decode("utf-8"), "utf-8"
     except UnicodeDecodeError:
-        texto, codificacao = bruto.decode("latin-1"), "latin-1"
-    linhas = texto.splitlines()
-    idx = next(i for i, l in enumerate(linhas) if "PRECIPITA" in sem_acento(l))
-    meta = [(l.split(";", 1) + [""])[:2] for l in linhas[:idx]]
-    cabecalho = linhas[idx].split(";")
-    dados = [l for l in linhas[idx + 1:] if l.strip()]
-    m = NOME.fullmatch(caminho.name)
-    campos_meta = {sem_acento(k).strip(): v.strip() for k, v in meta}
-    registro = {
-        "year": year, "arquivo": caminho.name, "station_code": m["station_code"], "codificacao": codificacao,
-        "crlf": b"\r\n" in bruto, "tamanho_meta": idx, "rotulos_meta": [k for k, _ in meta],
-        "colunas": cabecalho, "n_colunas": len(cabecalho), "linhas": len(dados),
-        "esperadas": dias(m["ini"], m["fim"]) * 24,
-        "cod_cabecalho": campos_meta.get("CODIGO (WMO):"),
-        "lat": numero(campos_meta.get("LATITUDE:", "")), "lon": numero(campos_meta.get("LONGITUDE:", "")),
-        "alt": numero(campos_meta.get("ALTITUDE:", "")),
+        text, encoding_name = raw_data.decode("latin-1"), "latin-1"
+    rows = text.splitlines()
+    idx = next(i for i, l in enumerate(rows) if "PRECIPITA" in strip_accents(l))
+    meta_info = [(l.split(";", 1) + [""])[:2] for l in rows[:idx]]
+    header = rows[idx].split(";")
+    data_rows = [l for l in rows[idx + 1:] if l.strip()]
+    m = FILE_NAME.fullmatch(path.name)
+    metadata_fields = {strip_accents(k).strip(): v.strip() for k, v in meta_info}
+    record = {
+        "year": year, "source_file": path.name, "station_code": m["station_code"], "encoding_name": encoding_name,
+        "crlf": b"\r\n" in raw_data, "metadata_size": idx, "metadata_labels": [k for k, _ in meta_info],
+        "column_names": header, "n_columns": len(header), "rows": len(data_rows),
+        "esperadas": days(m["start_text"], m["end"]) * 24,
+        "header_code": metadata_fields.get("CODIGO (WMO):"),
+        "lat": as_number(metadata_fields.get("LATITUDE:", "")), "lon": as_number(metadata_fields.get("LONGITUDE:", "")),
+        "alt": as_number(metadata_fields.get("ALTITUDE:", "")),
     }
-    datas, horas, chaves = Counter(), Counter(), Counter()
-    ausentes = Counter()
-    nao_numericos: Counter = Counter()
-    ponto_decimal = 0
-    desalinhadas = 0
-    por_coluna: dict[int, Counter] = defaultdict(Counter)
-    for linha in dados:
-        campos = linha.split(";")
-        if len(campos) != len(cabecalho):
-            desalinhadas += 1
+    dates, hours, keys_list = Counter(), Counter(), Counter()
+    missing = Counter()
+    non_numeric: Counter = Counter()
+    decimal_point = 0
+    misaligned = 0
+    by_column: dict[int, Counter] = defaultdict(Counter)
+    for row in data_rows:
+        fields = row.split(";")
+        if len(fields) != len(header):
+            misaligned += 1
             continue
-        datas[classe_data(campos[0])] += 1
-        horas[classe_hora(campos[1])] += 1
-        chaves[chave_normalizada(campos[0], campos[1])] += 1
-        for i, v in enumerate(campos[2:-1], start=2):
+        dates[date_type(fields[0])] += 1
+        hours[time_type(fields[1])] += 1
+        keys_list[normalized_key(fields[0], fields[1])] += 1
+        for i, v in enumerate(fields[2:-1], start=2):
             if v == "":
-                tipo = "vazio"
+                token_kind = "empty"
             elif v == "-9999":
-                tipo = "-9999"
-            elif numero(v) is None:
-                tipo = "texto"
-                nao_numericos[v] += 1
+                token_kind = "-9999"
+            elif as_number(v) is None:
+                token_kind = "text"
+                non_numeric[v] += 1
             else:
-                tipo = "numero"
+                token_kind = "number"
                 if "." in v:
-                    ponto_decimal += 1
-            por_coluna[i][tipo] += 1
-            ausentes[tipo] += 1
-    registro.update({
-        "datas": dict(datas), "horas": dict(horas), "duplicadas": sum(c - 1 for c in chaves.values() if c > 1),
-        "desalinhadas": desalinhadas, "celulas": dict(ausentes), "nao_numericos": dict(nao_numericos),
-        "ponto_decimal": ponto_decimal,
-        "por_coluna": {str(i): dict(c) for i, c in por_coluna.items()},
+                    decimal_point += 1
+            by_column[i][token_kind] += 1
+            missing[token_kind] += 1
+    record.update({
+        "dates": dict(dates), "hours": dict(hours), "duplicated": sum(c - 1 for c in keys_list.values() if c > 1),
+        "misaligned": misaligned, "celulas": dict(missing), "non_numeric": dict(non_numeric),
+        "decimal_point": decimal_point,
+        "by_column": {str(i): dict(c) for i, c in by_column.items()},
     })
-    return registro
+    return record
 
 
-def resumo(registros: list[dict]) -> None:
-    anos = sorted({r["year"] for r in registros})
-    print(f"files: {len(registros)}, years: {anos[0]}-{anos[-1]}\n")
+def summary(records: list[dict]) -> None:
+    years = sorted({r["year"] for r in records})
+    print(f"files: {len(records)}, years: {years[0]}-{years[-1]}\n")
 
     print("1. TABLE (per year: encoding, CRLF, metadata lines, columns)")
-    for a in anos:
-        rs = [r for r in registros if r["year"] == a]
-        print(f"  {a}: {dict(Counter(r['codificacao'] for r in rs))} crlf={sum(r['crlf'] for r in rs)}/{len(rs)} "
-              f"meta={sorted({r['tamanho_meta'] for r in rs})} colunas={sorted({r['n_colunas'] for r in rs})}")
+    for a in years:
+        rs = [r for r in records if r["year"] == a]
+        print(f"  {a}: {dict(Counter(r['encoding_name'] for r in rs))} crlf={sum(r['crlf'] for r in rs)}/{len(rs)} "
+              f"meta_info={sorted({r['metadata_size'] for r in rs})} column_names={sorted({r['n_columns'] for r in rs})}")
 
     print("\n2. SCHEMA (header signature: raw and without accents or case)")
-    bruta: dict[tuple, set] = defaultdict(set)
+    raw_versions: dict[tuple, set] = defaultdict(set)
     norm: dict[tuple, set] = defaultdict(set)
-    for r in registros:
-        bruta[tuple(r["colunas"])].add(r["year"])
-        norm[tuple(sem_acento(c) for c in r["colunas"])].add(r["year"])
-    print(f"  raw versions: {len(bruta)}; versions after removing accents and case: {len(norm)}")
-    for i, (sig, an) in enumerate(sorted(bruta.items(), key=lambda kv: min(kv[1])), 1):
+    for r in records:
+        raw_versions[tuple(r["column_names"])].add(r["year"])
+        norm[tuple(strip_accents(c) for c in r["column_names"])].add(r["year"])
+    print(f"  raw versions: {len(raw_versions)}; versions after removing accents and case: {len(norm)}")
+    for i, (sig, an) in enumerate(sorted(raw_versions.items(), key=lambda kv: min(kv[1])), 1):
         print(f"  raw {i}: years {sorted(an)}")
     base = sorted(norm.items(), key=lambda kv: -len(kv[1]))[0][0]
     for sig, an in norm.items():
         if sig != base:
-            dif = [(a, b) for a, b in zip(base, sig) if a != b]
-            print(f"  normalised differs in {sorted(an)}: {dif[:4]}")
-    print("  metadata labels per year:", {a: sorted({tuple(r['rotulos_meta'][:1] + r['rotulos_meta'][-1:]) for r in registros if r['year'] == a}) for a in anos[:1] + anos[-1:]})
+            difference = [(a, b) for a, b in zip(base, sig) if a != b]
+            print(f"  normalised differs in {sorted(an)}: {difference[:4]}")
+    print("  metadata labels per year:", {a: sorted({tuple(r['metadata_labels'][:1] + r['metadata_labels'][-1:]) for r in records if r['year'] == a}) for a in years[:1] + years[-1:]})
 
     print("\n3. FORMAT per year (date / time / rows with a decimal point)")
-    for a in anos:
-        rs = [r for r in registros if r["year"] == a]
-        d = sum((Counter(r["datas"]) for r in rs), Counter())
-        h = sum((Counter(r["horas"]) for r in rs), Counter())
-        print(f"  {a}: data {dict(d)} hora {dict(h)} ponto_decimal={sum(r['ponto_decimal'] for r in rs)}")
+    for a in years:
+        rs = [r for r in records if r["year"] == a]
+        d = sum((Counter(r["dates"]) for r in rs), Counter())
+        h = sum((Counter(r["hours"]) for r in rs), Counter())
+        print(f"  {a}: date {dict(d)} hour {dict(h)} decimal_point={sum(r['decimal_point'] for r in rs)}")
 
     print("\n4. MISSING per year (% of measure cells: empty / -9999 / text)")
-    for a in anos:
-        c = sum((Counter(r["celulas"]) for r in registros if r["year"] == a), Counter())
+    for a in years:
+        c = sum((Counter(r["celulas"]) for r in records if r["year"] == a), Counter())
         t = sum(c.values())
-        print(f"  {a}: vazio {100*c['vazio']/t:5.1f}%  -9999 {100*c['-9999']/t:5.1f}%  texto {100*c['texto']/t:4.2f}%  numero {100*c['numero']/t:5.1f}%")
-    tokens = sum((Counter(r["nao_numericos"]) for r in registros), Counter())
+        print(f"  {a}: empty {100*c['empty']/t:5.1f}%  -9999 {100*c['-9999']/t:5.1f}%  text {100*c['text']/t:4.2f}%  numero {100*c['numero']/t:5.1f}%")
+    tokens = sum((Counter(r["non_numeric"]) for r in records), Counter())
     print("  most common non numeric tokens:", tokens.most_common(5))
 
-    print("\n5. CHAVE (codigo + data/hora)")
-    print(f"  rows duplicated by the normalised key: {sum(r['duplicadas'] for r in registros)}; misaligned rows: {sum(r['desalinhadas'] for r in registros)}")
-    ruim = [(r["year"], r["station_code"], r["cod_cabecalho"]) for r in registros if r["station_code"] != r["cod_cabecalho"]]
-    print(f"  header code different from the file name: {len(ruim)} {ruim[:5]}")
+    print("\n5. CHAVE (codigo + date/hour)")
+    print(f"  rows duplicated by the normalised key: {sum(r['duplicated'] for r in records)}; misaligned rows: {sum(r['misaligned'] for r in records)}")
+    bad = [(r["year"], r["station_code"], r["header_code"]) for r in records if r["station_code"] != r["header_code"]]
+    print(f"  header code different from the file name: {len(bad)} {bad[:5]}")
 
     print("\n6. COVERAGE (rows against the hours expected from the period in the name)")
-    for a in anos:
-        rs = [r for r in registros if r["year"] == a]
-        falta = sum(max(r["esperadas"] - r["linhas"], 0) for r in rs)
-        sobra = sum(max(r["linhas"] - r["esperadas"], 0) for r in rs)
-        iguais = sum(r["linhas"] == r["esperadas"] for r in rs)
-        print(f"  {a}: equal {iguais}/{len(rs)}, missing rows {falta}, extra rows {sobra}")
+    for a in years:
+        rs = [r for r in records if r["year"] == a]
+        missing_count = sum(max(r["esperadas"] - r["rows"], 0) for r in rs)
+        extra = sum(max(r["rows"] - r["esperadas"], 0) for r in rs)
+        matching = sum(r["rows"] == r["esperadas"] for r in rs)
+        print(f"  {a}: equal {matching}/{len(rs)}, missing rows {missing_count}, extra rows {extra}")
 
     print("\n7. STATION METADATA over the years")
-    por_cod: dict[str, list[dict]] = defaultdict(list)
-    for r in registros:
-        por_cod[r["station_code"]].append(r)
-    for campo in ("alt", "lat", "lon"):
+    by_code: dict[str, list[dict]] = defaultdict(list)
+    for r in records:
+        by_code[r["station_code"]].append(r)
+    for field in ("alt", "lat", "lon"):
         has_moved = []
-        for station_code, rs in por_cod.items():
-            vs = [r[campo] for r in rs if r[campo] is not None]
+        for station_code, rs in by_code.items():
+            vs = [r[field] for r in rs if r[field] is not None]
             if len(set(vs)) > 1:
                 has_moved.append((station_code, max(vs) - min(vs)))
-        print(f"  {campo}: {len(has_moved)} of {len(por_cod)} stations with more than one value; largest change {max((d for _, d in has_moved), default=0):.5f}")
+        print(f"  {field}: {len(has_moved)} of {len(by_code)} stations with more than one value; largest change {max((d for _, d in has_moved), default=0):.5f}")
 
 
 def main() -> None:
-    registros = []
+    records = []
     for pasta in sorted(MG_CSV_DIR.iterdir()):
-        for arq in sorted(pasta.glob("*")):
-            registros.append(ler_arquivo(arq, int(pasta.name)))
-    SAIDA.write_text(json.dumps(registros, ensure_ascii=False), encoding="utf-8")
-    resumo(registros)
+        for file_path in sorted(pasta.glob("*")):
+            records.append(read_file(file_path, int(pasta.name)))
+    OUTPUT.write_text(json.dumps(records, ensure_ascii=False), encoding="utf-8")
+    summary(records)
 
 
 if __name__ == "__main__":

@@ -1,121 +1,121 @@
-camada: prata
-tabelas:
+layer: silver
+tables:
   workspace.silver.station_year:
-    descricao: Metadados de cada estação em cada year, tirados do cabeçalho do arquivo.
-    grao: uma linha por arquivo (estação e year)
-    chave: [station_code, year]
-    frescor: anos_do_manifesto
-    colunas:
-      - {name: station_code, tipo: string, nulo: false}
-      - {name: name, tipo: string, nulo: false}
-      - {name: state, tipo: string, nulo: false}
-      - {name: region, tipo: string, nulo: false}
-      - {name: lat, tipo: double, nulo: true, unidade: "graus"}
-      - {name: lon, tipo: double, nulo: true, unidade: "graus"}
-      - {name: alt, tipo: double, nulo: true, unidade: "m"}
-      - {name: founded_on, tipo: date, nulo: false}
-      - {name: in_state, tipo: boolean, nulo: false}
-      - {name: year, tipo: int, nulo: false}
-      - {name: arquivo, tipo: string, nulo: false}
+    description: Metadados de cada estação em cada year, tirados do cabeçalho do source_file.
+    grain: uma row por source_file (estação e year)
+    key: [station_code, year]
+    freshness: manifest_years
+    columns:
+      - {name: station_code, type: string, nullable: false}
+      - {name: name, type: string, nullable: false}
+      - {name: state, type: string, nullable: false}
+      - {name: region, type: string, nullable: false}
+      - {name: lat, type: double, nullable: true, unit: "degrees"}
+      - {name: lon, type: double, nullable: true, unit: "degrees"}
+      - {name: alt, type: double, nullable: true, unit: "m"}
+      - {name: founded_on, type: date, nullable: false}
+      - {name: in_state, type: boolean, nullable: false}
+      - {name: year, type: int, nullable: false}
+      - {name: source_file, type: string, nullable: false}
   workspace.silver.measurement:
-    descricao: Medições horárias tipadas, com hora em UTC, sem as linhas que não trazem nenhuma medida.
-    grao: uma linha por estação e hora
-    chave: [station_code, observed_at_utc]
-    particao: year
-    frescor: anos_do_manifesto
-    regras:
-      alguma_medida: true
-      # Acima disso passa da radiação que chega ao topo da atmosfera em uma hora.
-      radiacao_max_kjm2: 5000
-    colunas:
-      - {name: station_code, tipo: string, nulo: false}
-      - {name: observed_at_utc, tipo: timestamp, nulo: false}
-      - {name: precip_mm, tipo: double, nulo: true, unidade: "mm"}
-      - {name: pressure_mb, tipo: double, nulo: true, unidade: "mB"}
-      - {name: pressure_max_mb, tipo: double, nulo: true, unidade: "mB"}
-      - {name: pressure_min_mb, tipo: double, nulo: true, unidade: "mB"}
-      - {name: radiation_kj_m2, tipo: double, nulo: true, unidade: "kJ/m2"}
-      - {name: air_temp_c, tipo: double, nulo: true, unidade: "°C"}
-      - {name: dew_point_c, tipo: double, nulo: true, unidade: "°C"}
-      - {name: temp_max_c, tipo: double, nulo: true, unidade: "°C"}
-      - {name: temp_min_c, tipo: double, nulo: true, unidade: "°C"}
-      - {name: dew_point_max_c, tipo: double, nulo: true, unidade: "°C"}
-      - {name: dew_point_min_c, tipo: double, nulo: true, unidade: "°C"}
-      - {name: humidity_max_pct, tipo: double, nulo: true, unidade: "%"}
-      - {name: humidity_min_pct, tipo: double, nulo: true, unidade: "%"}
-      - {name: humidity_pct, tipo: double, nulo: true, unidade: "%"}
-      - {name: wind_direction_deg, tipo: double, nulo: true, unidade: "graus"}
-      - {name: wind_gust_ms, tipo: double, nulo: true, unidade: "m/s"}
-      - {name: wind_speed_ms, tipo: double, nulo: true, unidade: "m/s"}
-      - {name: arquivo, tipo: string, nulo: false}
-      - {name: year, tipo: int, nulo: false}
+    description: Medições horárias tipadas, com hour em UTC, sem as rows que não trazem nenhuma measure.
+    grain: uma row por estação e hour
+    key: [station_code, observed_at_utc]
+    partition: year
+    freshness: manifest_years
+    rules:
+      any_measure: true
+      # Acima disso passes da radiação que chega ao topo da atmosfera em uma hour.
+      max_radiation_kj_m2: 5000
+    columns:
+      - {name: station_code, type: string, nullable: false}
+      - {name: observed_at_utc, type: timestamp, nullable: false}
+      - {name: precip_mm, type: double, nullable: true, unit: "mm"}
+      - {name: pressure_mb, type: double, nullable: true, unit: "mB"}
+      - {name: pressure_max_mb, type: double, nullable: true, unit: "mB"}
+      - {name: pressure_min_mb, type: double, nullable: true, unit: "mB"}
+      - {name: radiation_kj_m2, type: double, nullable: true, unit: "kJ/m2"}
+      - {name: air_temp_c, type: double, nullable: true, unit: "°C"}
+      - {name: dew_point_c, type: double, nullable: true, unit: "°C"}
+      - {name: temp_max_c, type: double, nullable: true, unit: "°C"}
+      - {name: temp_min_c, type: double, nullable: true, unit: "°C"}
+      - {name: dew_point_max_c, type: double, nullable: true, unit: "°C"}
+      - {name: dew_point_min_c, type: double, nullable: true, unit: "°C"}
+      - {name: humidity_max_pct, type: double, nullable: true, unit: "%"}
+      - {name: humidity_min_pct, type: double, nullable: true, unit: "%"}
+      - {name: humidity_pct, type: double, nullable: true, unit: "%"}
+      - {name: wind_direction_deg, type: double, nullable: true, unit: "degrees"}
+      - {name: wind_gust_ms, type: double, nullable: true, unit: "m/s"}
+      - {name: wind_speed_ms, type: double, nullable: true, unit: "m/s"}
+      - {name: source_file, type: string, nullable: false}
+      - {name: year, type: int, nullable: false}
   workspace.silver.quarantine:
-    descricao: Linhas que descumprem alguma regra e ficam fora da measurement, com o name das regras.
-    grao: uma linha por linha reprovada
-    particao: year
-    colunas:
-      - {name: station_code, tipo: string, nulo: true}
-      - {name: observed_at_utc, tipo: timestamp, nulo: false}
-      - {name: precip_mm, tipo: double, nulo: true, unidade: "mm"}
-      - {name: pressure_mb, tipo: double, nulo: true, unidade: "mB"}
-      - {name: pressure_max_mb, tipo: double, nulo: true, unidade: "mB"}
-      - {name: pressure_min_mb, tipo: double, nulo: true, unidade: "mB"}
-      - {name: radiation_kj_m2, tipo: double, nulo: true, unidade: "kJ/m2"}
-      - {name: air_temp_c, tipo: double, nulo: true, unidade: "°C"}
-      - {name: dew_point_c, tipo: double, nulo: true, unidade: "°C"}
-      - {name: temp_max_c, tipo: double, nulo: true, unidade: "°C"}
-      - {name: temp_min_c, tipo: double, nulo: true, unidade: "°C"}
-      - {name: dew_point_max_c, tipo: double, nulo: true, unidade: "°C"}
-      - {name: dew_point_min_c, tipo: double, nulo: true, unidade: "°C"}
-      - {name: humidity_max_pct, tipo: double, nulo: true, unidade: "%"}
-      - {name: humidity_min_pct, tipo: double, nulo: true, unidade: "%"}
-      - {name: humidity_pct, tipo: double, nulo: true, unidade: "%"}
-      - {name: wind_direction_deg, tipo: double, nulo: true, unidade: "graus"}
-      - {name: wind_gust_ms, tipo: double, nulo: true, unidade: "m/s"}
-      - {name: wind_speed_ms, tipo: double, nulo: true, unidade: "m/s"}
-      - {name: arquivo, tipo: string, nulo: false}
-      - {name: year, tipo: int, nulo: false}
-      - {name: reasons, tipo: string, nulo: false}
+    description: Linhas que descumprem alguma rule e ficam outside da measurement, com o name das rules.
+    grain: uma row por row reprovada
+    partition: year
+    columns:
+      - {name: station_code, type: string, nullable: true}
+      - {name: observed_at_utc, type: timestamp, nullable: false}
+      - {name: precip_mm, type: double, nullable: true, unit: "mm"}
+      - {name: pressure_mb, type: double, nullable: true, unit: "mB"}
+      - {name: pressure_max_mb, type: double, nullable: true, unit: "mB"}
+      - {name: pressure_min_mb, type: double, nullable: true, unit: "mB"}
+      - {name: radiation_kj_m2, type: double, nullable: true, unit: "kJ/m2"}
+      - {name: air_temp_c, type: double, nullable: true, unit: "°C"}
+      - {name: dew_point_c, type: double, nullable: true, unit: "°C"}
+      - {name: temp_max_c, type: double, nullable: true, unit: "°C"}
+      - {name: temp_min_c, type: double, nullable: true, unit: "°C"}
+      - {name: dew_point_max_c, type: double, nullable: true, unit: "°C"}
+      - {name: dew_point_min_c, type: double, nullable: true, unit: "°C"}
+      - {name: humidity_max_pct, type: double, nullable: true, unit: "%"}
+      - {name: humidity_min_pct, type: double, nullable: true, unit: "%"}
+      - {name: humidity_pct, type: double, nullable: true, unit: "%"}
+      - {name: wind_direction_deg, type: double, nullable: true, unit: "degrees"}
+      - {name: wind_gust_ms, type: double, nullable: true, unit: "m/s"}
+      - {name: wind_speed_ms, type: double, nullable: true, unit: "m/s"}
+      - {name: source_file, type: string, nullable: false}
+      - {name: year, type: int, nullable: false}
+      - {name: reasons, type: string, nullable: false}
   workspace.silver.ons_generation:
-    descricao: Geração por usina e hora publicada pelo ONS, no horário de Brasília.
-    grao: uma linha por usina e hora
-    particao: year
-    colunas:
-      - {name: observed_at_local, tipo: timestamp, nulo: false}
-      - {name: subsystem_id, tipo: string, nulo: true}
-      - {name: state, tipo: string, nulo: true}
-      - {name: dispatch_mode, tipo: string, nulo: true}
-      - {name: tipo, tipo: string, nulo: true}
-      - {name: fuel, tipo: string, nulo: true}
-      - {name: usina, tipo: string, nulo: true}
-      - {name: id_ons, tipo: string, nulo: true}
-      - {name: ceg, tipo: string, nulo: true}
-      - {name: generation_mw_avg, tipo: double, nulo: true, unidade: MWmed}
-      - {name: year, tipo: int, nulo: false}
+    description: Geração por usina e hour published pelo ONS, no horário de Brasília.
+    grain: uma row por usina e hour
+    partition: year
+    columns:
+      - {name: observed_at_local, type: timestamp, nullable: false}
+      - {name: subsystem_id, type: string, nullable: true}
+      - {name: state, type: string, nullable: true}
+      - {name: dispatch_mode, type: string, nullable: true}
+      - {name: plant_type, type: string, nullable: true}
+      - {name: fuel, type: string, nullable: true}
+      - {name: usina, type: string, nullable: true}
+      - {name: id_ons, type: string, nullable: true}
+      - {name: ceg, type: string, nullable: true}
+      - {name: generation_mw_avg, type: double, nullable: true, unit: MWmed}
+      - {name: year, type: int, nullable: false}
   workspace.silver.ons_nearest_station:
-    descricao: Estação do INMET mais próxima de cada unidade de geração em cada year, quando há uma com dado dentro do limite.
-    grao: uma linha por unidade e year
-    chave: [unidade, year]
-    colunas:
-      - {name: tipo, tipo: string, nulo: false}
-      - {name: unidade, tipo: string, nulo: false}
-      - {name: year, tipo: int, nulo: false}
-      - {name: estacao, tipo: string, nulo: true}
-      - {name: km, tipo: double, nulo: true, unidade: km}
+    description: Estação do INMET mais próxima de cada unit de geração em cada year, moment há uma com dado inside do limit.
+    grain: uma row por unit e year
+    key: [unit, year]
+    columns:
+      - {name: plant_type, type: string, nullable: false}
+      - {name: unit, type: string, nullable: false}
+      - {name: year, type: int, nullable: false}
+      - {name: station, type: string, nullable: true}
+      - {name: km, type: double, nullable: true, unit: km}
   workspace.silver.ons_plant_location:
-    descricao: Usinas por trás de cada unidade de geração eólica e solar, com a vigência no conjunto e o local no SIGA.
-    grao: uma linha por unidade de geração, usina e período de vigência
-    colunas:
-      - {name: unidade, tipo: string, nulo: false}
-      - {name: origem, tipo: string, nulo: false}
-      - {name: ceg, tipo: string, nulo: true}
-      - {name: ceg_core, tipo: bigint, nulo: true}
-      - {name: inicio, tipo: date, nulo: true}
-      - {name: fim, tipo: date, nulo: true}
-      - {name: siga_name, tipo: string, nulo: true}
-      - {name: siga_state, tipo: string, nulo: true}
-      - {name: lat, tipo: double, nulo: true}
-      - {name: lon, tipo: double, nulo: true}
-      - {name: capacity_kw, tipo: double, nulo: true}
-      - {name: has_coordinates, tipo: boolean, nulo: false}
-      - {name: inside_state, tipo: boolean, nulo: false}
+    description: Usinas por trás de cada unit de geração eólica e solar, com a vigência no is_group e o local no SIGA.
+    grain: uma row por unit de geração, usina e período de vigência
+    columns:
+      - {name: unit, type: string, nullable: false}
+      - {name: origin, type: string, nullable: false}
+      - {name: ceg, type: string, nullable: true}
+      - {name: ceg_core, type: bigint, nullable: true}
+      - {name: start, type: date, nullable: true}
+      - {name: end, type: date, nullable: true}
+      - {name: siga_name, type: string, nullable: true}
+      - {name: siga_state, type: string, nullable: true}
+      - {name: lat, type: double, nullable: true}
+      - {name: lon, type: double, nullable: true}
+      - {name: capacity_kw, type: double, nullable: true}
+      - {name: has_coordinates, type: boolean, nullable: false}
+      - {name: inside_state, type: boolean, nullable: false}

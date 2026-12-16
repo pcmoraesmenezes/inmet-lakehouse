@@ -19,15 +19,15 @@ LIMITS_BY_PREFIX = {
 MAX_QUARANTINE_FRACTION = 0.01
 
 
-def limites(coluna: str) -> tuple[int, int]:
-    return next(faixa for prefixo, faixa in LIMITS_BY_PREFIX.items() if coluna.startswith(prefixo))
+def limits_of(column: str) -> tuple[int, int]:
+    return next(band for prefix, band in LIMITS_BY_PREFIX.items() if column.startswith(prefix))
 
 
-def in_range_rule(coluna: str) -> str:
+def in_range_rule(column: str) -> str:
     # A Delta CHECK counts null as a violation, and a missing measure is valid.
-    minimo, maximo = limites(coluna)
-    return f"{coluna} IS NULL OR {coluna} BETWEEN {minimo} AND {maximo}"
+    minimum, maximum = limits_of(column)
+    return f"{column} IS NULL OR {column} BETWEEN {minimum} AND {maximum}"
 
 
-RULES = {"sem_codigo": "station_code IS NOT NULL AND station_code <> ''",
-          **{f"faixa_{coluna}": in_range_rule(coluna) for coluna in MEASURE_COLUMNS}}
+RULES = {"without_code": "station_code IS NOT NULL AND station_code <> ''",
+          **{f"faixa_{column}": in_range_rule(column) for column in MEASURE_COLUMNS}}

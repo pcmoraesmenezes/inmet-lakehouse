@@ -7,31 +7,31 @@ from pathlib import Path
 CHUNK = 1 << 20
 
 
-def sha256(caminho: Path) -> str:
+def sha256(path: Path) -> str:
     h = hashlib.sha256()
-    with caminho.open("rb") as fh:
-        while bloco := fh.read(CHUNK):
-            h.update(bloco)
+    with path.open("rb") as fh:
+        while chunk := fh.read(CHUNK):
+            h.update(chunk)
     return h.hexdigest()
 
 
 def read_manifest(raw: Path) -> dict[int, dict]:
-    registros = (json.loads(l) for l in (raw / "manifest.jsonl").read_text(encoding="utf-8").splitlines())
-    return {r["year"]: r for r in registros}
+    records = (json.loads(l) for l in (raw / "manifest.jsonl").read_text(encoding="utf-8").splitlines())
+    return {r["year"]: r for r in records}
 
 
-def extract_year(raw: Path, year: int, registro: dict, destino: Path, state: str | None = None) -> int:
-    zip_path = raw / registro["arquivo"]
-    obtido = sha256(zip_path)
-    if obtido != registro["sha256"]:
-        raise ValueError(f"{registro['arquivo']} differs from the manifest: sha256 {obtido[:16]} against {registro['sha256'][:16]}")
-    pasta = destino / str(year)
+def extract_year(raw: Path, year: int, record: dict, destination: Path, state: str | None = None) -> int:
+    zip_path = raw / record["source_file"]
+    obtained = sha256(zip_path)
+    if obtained != record["sha256"]:
+        raise ValueError(f"{record['source_file']} differs from the manifest: sha256 {obtained[:16]} against {record['sha256'][:16]}")
+    pasta = destination / str(year)
     pasta.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(zip_path) as z:
-        membros = [m for m in z.infolist()
+        members = [m for m in z.infolist()
                    if not m.is_dir() and m.filename.upper().endswith(".CSV") and (state is None or f"_{state}_" in m.filename)]
-        for m in membros:
-            alvo = pasta / Path(m.filename).name
-            if not alvo.exists() or alvo.stat().st_size != m.file_size:
-                alvo.write_bytes(z.read(m))
-    return len(membros)
+        for m in members:
+            target = pasta / Path(m.filename).name
+            if not target.exists() or target.stat().st_size != m.file_size:
+                target.write_bytes(z.read(m))
+    return len(members)

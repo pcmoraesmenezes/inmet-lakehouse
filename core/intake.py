@@ -32,73 +32,73 @@ class IntakeRejected(RuntimeError):
     pass
 
 
-def read_zip(caminho: Path):
-    with zipfile.ZipFile(caminho) as z:
-        for membro in z.infolist():
-            if not membro.is_dir() and membro.filename.upper().endswith(".CSV"):
-                yield Path(membro.filename).name, z.read(membro)
+def read_zip(path: Path):
+    with zipfile.ZipFile(path) as z:
+        for member in z.infolist():
+            if not member.is_dir() and member.filename.upper().endswith(".CSV"):
+                yield Path(member.filename).name, z.read(member)
 
 
-def numero(texto: str) -> float:
+def as_number(text: str) -> float:
     try:
-        return float(texto.strip(";").replace(",", "."))
+        return float(text.strip(";").replace(",", "."))
     except ValueError:
         return float("nan")
 
 
-def inspect_delivery(arquivos) -> tuple[list[str], dict[str, SimpleNamespace]]:
+def inspect_delivery(source_files) -> tuple[list[str], dict[str, SimpleNamespace]]:
     """Takes (name, content) pairs and returns the problems of the files and the data of each station."""
-    problemas, estacoes, series = [], {}, {}
-    for name, conteudo in arquivos:
-        linhas = [l for l in conteudo.splitlines() if l.strip()]
-        dados = [l for l in linhas if DATA_LINE.match(l)]
-        cabecalho = [l.decode("latin-1") for l in linhas if not DATA_LINE.match(l)]
-        if len(cabecalho) != HEADER_LINES:
-            problemas.append(f"{name}: {len(cabecalho)} lines without a recognised date, expected {HEADER_LINES}")
+    problems, stations, series_seen = [], {}, {}
+    for name, content in source_files:
+        rows = [l for l in content.splitlines() if l.strip()]
+        data_rows = [l for l in rows if DATA_LINE.match(l)]
+        header = [l.decode("latin-1") for l in rows if not DATA_LINE.match(l)]
+        if len(header) != HEADER_LINES:
+            problems.append(f"{name}: {len(header)} lines without a recognised date, expected {HEADER_LINES}")
             continue
-        if cabecalho[-1].upper().rstrip(";").split(";")[2:] != MEASURE_HEADERS:
-            problemas.append(f"{name}: columns differ from the expected ones")
+        if header[-1].upper().rstrip(";").split(";")[2:] != MEASURE_HEADERS:
+            problems.append(f"{name}: columns differ from the expected ones")
             continue
-        if (not dados or any(l.count(b";") + 1 != FIELDS_PER_LINE for l in dados)
-                or dados[-1].split(b";")[1][:2] != LAST_HOUR):
-            problemas.append(f"{name}: truncated file or incomplete row")
+        if (not data_rows or any(l.count(b";") + 1 != FIELDS_PER_LINE for l in data_rows)
+                or data_rows[-1].split(b";")[1][:2] != LAST_HOUR):
+            problems.append(f"{name}: truncated file or incomplete row")
             continue
-        medidas = [l.split(b";", 2)[2] for l in dados if any(v not in NO_VALUE for v in l.split(b";")[2:])]
-        if medidas:
-            serie = hashlib.sha256(b"\n".join(medidas)).digest()
-            if serie in series:
-                problemas.append(f"{name}: same measures as {series[serie]}")
-            series[serie] = name
-        campos = dict(l.split(";", 1) for l in cabecalho[:-1])
+        measures = [l.split(b";", 2)[2] for l in data_rows if any(v not in NO_VALUE for v in l.split(b";")[2:])]
+        if measures:
+            series_hash = hashlib.sha256(b"\n".join(measures)).digest()
+            if series_hash in series_seen:
+                problems.append(f"{name}: same measures as {series_seen[series_hash]}")
+            series_seen[series_hash] = name
+        fields = dict(l.split(";", 1) for l in header[:-1])
         station_code = CODE_IN_NAME.match(name).group(1)
-        if station_code in estacoes:
-            problemas.append(f"{name}: code {station_code} repeated in the delivery")
-        estacoes[station_code] = SimpleNamespace(lat=numero(campos["LATITUDE:"]), lon=numero(campos["LONGITUDE:"]),
-                                        alt=numero(campos["ALTITUDE:"]), linhas=len(medidas))
-    return problemas, estacoes
+        if station_code in stations:
+            problems.append(f"{name}: code {station_code} repeated in the delivery")
+        stations[station_code] = SimpleNamespace(lat=as_number(fields["LATITUDE:"]), lon=as_number(fields["LONGITUDE:"]),
+                                        alt=as_number(fields["ALTITUDE:"]), rows=len(measures))
+    return problems, stations
 
 
-def republication_problems(novas: dict, publicadas: dict) -> list[str]:
-    problemas = []
-    for station_code, antes in sorted(publicadas.items()):
-        agora = novas.get(station_code)
-        if agora is None:
-            problemas.append(f"{station_code}: published and missing from the delivery")
+def republication_problems(new_stations: dict, published_stations: dict) -> list[str]:
+    problems = []
+    for station_code, before in sorted(published_stations.items()):
+        now = new_stations.get(station_code)
+        if now is None:
+            problems.append(f"{station_code}: published and missing from the delivery")
             continue
-        if has_moved(antes, agora):
-            problemas.append(f"{station_code}: position or altitude changed, from {antes.lat}, {antes.lon}, {antes.alt} "
-                             f"to {agora.lat}, {agora.lon}, {agora.alt}")
-        if agora.linhas < antes.linhas:
-            problemas.append(f"{station_code}: {antes.linhas} rows published and {agora.linhas} in the delivery")
-    return problemas
+        if has_moved(before, now):
+            problems.append(f"{station_code}: position or altitude changed, from {before.lat}, {before.lon}, {before.alt} "
+                             f"to {now.lat}, {now.lon}, {now.alt}")
+        if now.rows < before.rows:
+            problems.append(f"{station_code}: {before.rows} rows published and {now.rows} in the delivery")
+    return problems
 
 
-def unit_problems(medias: dict, referencia: dict) -> list[str]:
-    problemas = []
-    for coluna, antes in referencia.items():
-        if not antes:
+def unit_problems(means: dict, reference: dict) -> list[str]:
+    problems = []
+    for column, before in reference.items():
+        if not before:
             continue
-        agora = medias.get(coluna)
-        if agora is None or not ACCEPTED_RATIO[0] <= agora / antes <= ACCEPTED_RATIO[1]:
-            problemas.append(f"{coluna}: mean {agora} against {antes:.2f} published")
-    return problemas
+        now = means.get(column)
+        if now is None or not ACCEPTED_RATIO[0] <= now / before <= ACCEPTED_RATIO[1]:
+            problems.append(f"{column}: mean {now} against {before:.2f} published")
+    return problems

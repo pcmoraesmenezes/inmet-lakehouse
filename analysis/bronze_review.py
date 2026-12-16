@@ -10,111 +10,111 @@ from pyspark.sql import SparkSession, functions as F
 
 from analysis import figures
 
-TABELA = "workspace.bronze.inmet_lines"
-SAIDA = Path("/Volumes/workspace/inmet/raw/analise")
+TABLE = "workspace.bronze.inmet_lines"
+OUTPUT = Path("/Volumes/workspace/inmet/raw/analise")
 DATA_LINE = F.col("c00").rlike(r"^\d{4}[-/]\d{2}[-/]\d{2}$")
-HORA_UTC = F.regexp_extract("c01", r"(\d{2})", 1).cast("int")
+UTC_TIME = F.regexp_extract("c01", r"(\d{2})", 1).cast("int")
 
 spark = SparkSession.builder.getOrCreate()
 
 
-def numero(coluna: str) -> str:
-    return f"try_cast(nullif(nullif(regexp_replace({coluna}, ',', '.'), '-9999'), '') AS double)"
+def as_number(column: str) -> str:
+    return f"try_cast(nullif(nullif(regexp_replace({column}, ',', '.'), '-9999'), '') AS double)"
 
 
-def dados() -> "pyspark.sql.DataFrame":
-    return spark.table(TABELA).filter((F.col("state") == "MG") & DATA_LINE)
+def data_rows() -> "pyspark.sql.DataFrame":
+    return spark.table(TABLE).filter((F.col("state") == "MG") & DATA_LINE)
 
 
-def estacoes() -> pd.DataFrame:
-    def do_cabecalho(prefixo: str, name: str):
-        return F.max(F.when(F.col("c00").startswith(prefixo), F.col("c01"))).alias(name)
+def stations() -> pd.DataFrame:
+    def from_header(prefix: str, name: str):
+        return F.max(F.when(F.col("c00").startswith(prefix), F.col("c01"))).alias(name)
 
-    df = (spark.table(TABELA).filter((F.col("state") == "MG") & ~DATA_LINE).groupBy("arquivo", "year")
-          .agg(do_cabecalho("LATITUDE", "lat"), do_cabecalho("LONGITUDE", "lon"), do_cabecalho("ALTITUDE", "alt"))
+    df = (spark.table(TABLE).filter((F.col("state") == "MG") & ~DATA_LINE).groupBy("source_file", "year")
+          .agg(from_header("LATITUDE", "lat"), from_header("LONGITUDE", "lon"), from_header("ALTITUDE", "alt"))
           .toPandas())
-    for coluna in ("lat", "lon", "alt"):
-        df[coluna] = pd.to_numeric(df[coluna].str.replace(",", "."), errors="coerce")
-    return df.join(df.arquivo.str.extract(figures.CODE_AND_NAME_IN_FILE))
+    for column in ("lat", "lon", "alt"):
+        df[column] = pd.to_numeric(df[column].str.replace(",", "."), errors="coerce")
+    return df.join(df.source_file.str.extract(figures.CODE_AND_NAME_IN_FILE))
 
 
-def ausentes() -> pd.DataFrame:
-    base = dados().withColumn("hora", HORA_UTC)
-    de_dia = F.col("hora").between(*figures.DAY_HOURS_UTC)
-    de_noite = (F.col("hora") >= figures.NIGHT_HOURS_UTC[0]) | (F.col("hora") <= figures.NIGHT_HOURS_UTC[1])
+def missing() -> pd.DataFrame:
+    base = data_rows().withColumn("hour", UTC_TIME)
+    by_day = F.col("hour").between(*figures.DAY_HOURS_UTC)
+    by_night = (F.col("hour") >= figures.NIGHT_HOURS_UTC[0]) | (F.col("hour") <= figures.NIGHT_HOURS_UTC[1])
 
-    def sem_medida(coluna: str):
-        return F.coalesce(F.col(coluna), F.lit("")).isin("", "-9999")
+    def has_no_measure(column: str):
+        return F.coalesce(F.col(column), F.lit("")).isin("", "-9999")
 
-    def conta(condicao, name: str):
-        return F.sum(F.when(condicao, 1).otherwise(0)).alias(name)
+    def account(condition, name: str):
+        return F.sum(F.when(condition, 1).otherwise(0)).alias(name)
 
-    expressoes = [F.count(F.lit(1)).alias("linhas"), conta(de_dia, "dia"), conta(de_noite, "noite"),
-                  conta(de_dia & sem_medida("c06"), "rad_dia"), conta(de_noite & sem_medida("c06"), "rad_noite")]
-    expressoes += [conta(sem_medida(c), c) for c in figures.MEDIDAS]
-    linhas = []
-    for r in base.groupBy("year").agg(*expressoes).toPandas().to_dict("records"):
-        for c in figures.MEDIDAS:
+    expressions = [F.count(F.lit(1)).alias("rows"), account(by_day, "day"), account(by_night, "night"),
+                  account(by_day & has_no_measure("c06"), "day_radiation"), account(by_night & has_no_measure("c06"), "night_radiation")]
+    expressions += [account(has_no_measure(c), c) for c in figures.MEASURES]
+    rows = []
+    for r in base.groupBy("year").agg(*expressions).toPandas().to_dict("records"):
+        for c in figures.MEASURES:
             if c == "c06":
-                linhas.append(dict(year=r["year"], variavel="c06", linhas=r["dia"], ausentes=r["rad_dia"]))
-                linhas.append(dict(year=r["year"], variavel="c06n", linhas=r["noite"], ausentes=r["rad_noite"]))
+                rows.append(dict(year=r["year"], variable="c06", rows=r["day"], missing=r["day_radiation"]))
+                rows.append(dict(year=r["year"], variable="c06n", rows=r["night"], missing=r["night_radiation"]))
             else:
-                linhas.append(dict(year=r["year"], variavel=c, linhas=r["linhas"], ausentes=r[c]))
-    return pd.DataFrame(linhas)
+                rows.append(dict(year=r["year"], variable=c, rows=r["rows"], missing=r[c]))
+    return pd.DataFrame(rows)
 
 
-def faixas() -> pd.DataFrame:
-    expressoes = []
-    for c in figures.MEDIDAS:
-        n = numero(c)
-        expressoes += [F.expr(f"min({n})").alias(f"{c}_min"), F.expr(f"max({n})").alias(f"{c}_max"),
+def bands() -> pd.DataFrame:
+    expressions = []
+    for c in figures.MEASURES:
+        n = as_number(c)
+        expressions += [F.expr(f"min({n})").alias(f"{c}_min"), F.expr(f"max({n})").alias(f"{c}_max"),
                        F.expr(f"percentile_approx({n}, array(0.01, 0.5, 0.99))").alias(f"{c}_q")]
-    linhas = []
-    for r in dados().groupBy("year").agg(*expressoes).toPandas().to_dict("records"):
-        for c in figures.MEDIDAS:
+    rows = []
+    for r in data_rows().groupBy("year").agg(*expressions).toPandas().to_dict("records"):
+        for c in figures.MEASURES:
             q = r[f"{c}_q"]
-            p01, mediana, p99 = (q[0], q[1], q[2]) if q is not None and len(q) == 3 else (float("nan"),) * 3
-            linhas.append(dict(year=r["year"], variavel=c, minimo=r[f"{c}_min"], p01=p01, mediana=mediana,
-                               p99=p99, maximo=r[f"{c}_max"]))
-    return pd.DataFrame(linhas)
+            p01, median_value, p99 = (q[0], q[1], q[2]) if q is not None and len(q) == 3 else (float("nan"),) * 3
+            rows.append(dict(year=r["year"], variable=c, minimum=r[f"{c}_min"], p01=p01, median_value=median_value,
+                               p99=p99, maximum=r[f"{c}_max"]))
+    return pd.DataFrame(rows)
 
 
-def temperatura(est: pd.DataFrame) -> pd.DataFrame:
-    n = numero("c07")
-    df = (dados().filter(F.col("year") == int(est.year.max())).groupBy("arquivo", "year")
-          .agg(F.expr(f"avg({n})").alias("temp_media"), F.expr(f"count({n}) / count(1)").alias("cobertura"))
+def temperature(station_frame: pd.DataFrame) -> pd.DataFrame:
+    n = as_number("c07")
+    df = (data_rows().filter(F.col("year") == int(station_frame.year.max())).groupBy("source_file", "year")
+          .agg(F.expr(f"avg({n})").alias("mean_temperature"), F.expr(f"count({n}) / count(1)").alias("coverage"))
           .toPandas())
-    return df.merge(est[["arquivo", "station_code", "alt"]], on="arquivo")
+    return df.merge(station_frame[["source_file", "station_code", "alt"]], on="source_file")
 
 
-def ficha(est: pd.DataFrame) -> None:
-    total = spark.table(TABELA).filter(F.col("state") == "MG").count()
-    print(f"bronze: {figures.milhar(total)} rows, {est.arquivo.nunique()} station-year files, "
-          f"{est.station_code.nunique()} stations, {int(est.year.min())} to {int(est.year.max())}")
+def profile(station_frame: pd.DataFrame) -> None:
+    total = spark.table(TABLE).filter(F.col("state") == "MG").count()
+    print(f"bronze: {figures.thousands(total)} rows, {station_frame.source_file.nunique()} station-year files, "
+          f"{station_frame.station_code.nunique()} stations, {int(station_frame.year.min())} to {int(station_frame.year.max())}")
 
 
-def main(degraus: list[int]) -> None:
-    SAIDA.mkdir(parents=True, exist_ok=True)
-    est = estacoes()
-    ficha(est)
+def main(steps: list[int]) -> None:
+    OUTPUT.mkdir(parents=True, exist_ok=True)
+    station_frame = stations()
+    profile(station_frame)
 
-    def arquivo(name: str) -> str:
-        return str(SAIDA / name)
+    def source_file(name: str) -> str:
+        return str(OUTPUT / name)
 
-    if 1 in degraus:
-        print("1.", figures.figura_posicoes(est, arquivo("1_posicoes.png")))
-    if 2 in degraus:
-        print("2.", figures.figura_deslocamentos(est, arquivo("2_deslocamentos.png")))
-    if 3 in degraus:
-        quadro = ausentes()
-        print("expected, % of cells without a measure in the 16 measures other than radiation:", figures.gabarito_ausentes(quadro))
-        print("3.", figures.figura_ausentes(quadro, arquivo("3_ausentes.png")))
-    if 4 in degraus:
-        print("4.", figures.figura_valores_tipicos(faixas(), arquivo("4_valores_tipicos.png")))
-    if 5 in degraus:
-        print("5.", figures.figura_altitude_temperatura(temperatura(est), arquivo("5_altitude_temperatura.png")))
+    if 1 in steps:
+        print("1.", figures.figure_positions(station_frame, source_file("1_posicoes.png")))
+    if 2 in steps:
+        print("2.", figures.figure_displacements(station_frame, source_file("2_deslocamentos.png")))
+    if 3 in steps:
+        frame = missing()
+        print("expected, % of cells without a measure in the 16 measures other than radiation:", figures.expected_missing(frame))
+        print("3.", figures.figure_missing(frame, source_file("3_ausentes.png")))
+    if 4 in steps:
+        print("4.", figures.figure_typical_values(bands(), source_file("4_valores_tipicos.png")))
+    if 5 in steps:
+        print("5.", figures.figure_altitude_temperature(temperature(station_frame), source_file("5_altitude_temperatura.png")))
 
 
 if __name__ == "__main__":
-    escolhidos = [int(a) for a in sys.argv[1:] if a.isdigit() and 1 <= int(a) <= 5]
-    main(escolhidos or [1, 2, 3, 4, 5])
+    chosen = [int(a) for a in sys.argv[1:] if a.isdigit() and 1 <= int(a) <= 5]
+    main(chosen or [1, 2, 3, 4, 5])

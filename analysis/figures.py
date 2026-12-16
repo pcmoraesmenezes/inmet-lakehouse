@@ -11,7 +11,7 @@ from core import geo
 from core.source_files import CODE_AND_NAME_IN_FILE  # noqa: F401
 from core.transform import DAY_HOURS_UTC, NIGHT_HOURS_UTC  # noqa: F401
 
-NOMES = {
+LABELS = {
     "c02": "Chuva (mm)",
     "c03": "Station pressure (mB)",
     "c04": "Maximum pressure in the hour (mB)",
@@ -30,122 +30,122 @@ NOMES = {
     "c17": "Wind gust (m/s)",
     "c18": "Wind speed (m/s)",
 }
-MEDIDAS = list(NOMES)
-ROTULO_AUSENTE = {**NOMES, "c06": "Daytime solar radiation (kJ/m²)", "c06n": "Night solar radiation (kJ/m²)"}
-TETO_COR_AUSENTE = 30
-COR = {"neutro": "#8e99a8", "alerta": "#c8372d", "linha": "#2f6f9f", "fundo": "#eef1f5",
-       "borda": "#b6bec9", "texto": "#2b2f36", "suave": "#5d6673"}
-LIMITE_DESLOCAMENTO_KM = 1
-COBERTURA_MINIMA = 0.8
-DESVIO_TEMPERATURA_C = 2
-GRADIENTE_PADRAO_C_POR_KM = 6.5
+MEASURES = list(LABELS)
+MISSING_LABELS = {**LABELS, "c06": "Daytime solar radiation (kJ/m²)", "c06n": "Night solar radiation (kJ/m²)"}
+MISSING_COLOR_CEILING = 30
+COLORS = {"neutro": "#8e99a8", "alerta": "#c8372d", "row": "#2f6f9f", "fundo": "#eef1f5",
+       "borda": "#b6bec9", "text": "#2b2f36", "suave": "#5d6673"}
+MOVE_LIMIT_KM = 1
+MIN_COVERAGE = 0.8
+TEMPERATURE_DEVIATION_C = 2
+STANDARD_LAPSE_C_PER_KM = 6.5
 
 
 
-def milhar(n: int) -> str:
+def thousands(n: int) -> str:
     return f"{n:,}".replace(",", ".")
 
 
-def gabarito_ausentes(ausentes: pd.DataFrame) -> dict[int, float]:
-    medidas = ausentes[~ausentes.variavel.isin(["c06", "c06n"])]
-    por_ano = medidas.groupby("year")[["ausentes", "linhas"]].sum()
-    return {int(a): round(float(100 * r.ausentes / r.linhas), 1) for a, r in por_ano.iterrows()}
+def expected_missing(missing: pd.DataFrame) -> dict[int, float]:
+    measures = missing[~missing.variable.isin(["c06", "c06n"])]
+    by_year = measures.groupby("year")[["missing", "rows"]].sum()
+    return {int(a): round(float(100 * r.missing / r.rows), 1) for a, r in by_year.iterrows()}
 
 
-def ultima_posicao(est: pd.DataFrame) -> pd.DataFrame:
-    return est.sort_values("year").groupby("station_code", as_index=False).last()
+def last_position(station_frame: pd.DataFrame) -> pd.DataFrame:
+    return station_frame.sort_values("year").groupby("station_code", as_index=False).last()
 
 
-def deslocamentos(est: pd.DataFrame) -> pd.DataFrame:
-    linhas = []
-    for station_code, g in est.dropna(subset=["lat", "lon"]).sort_values("year").groupby("station_code"):
+def displacements(station_frame: pd.DataFrame) -> pd.DataFrame:
+    rows = []
+    for station_code, g in station_frame.dropna(subset=["lat", "lon"]).sort_values("year").groupby("station_code"):
         a, b = g.iloc[0], g.iloc[-1]
-        linhas.append(dict(station_code=station_code, name=b["name"], ano0=int(a.year), ano1=int(b.year), lat0=a.lat, lon0=a.lon,
+        rows.append(dict(station_code=station_code, name=b["name"], first_year_seen=int(a.year), last_year_seen=int(b.year), lat0=a.lat, lon0=a.lon,
                            lat1=b.lat, lon1=b.lon, km=geo.distance_km(a.lat, a.lon, b.lat, b.lon)))
-    return pd.DataFrame(linhas)
+    return pd.DataFrame(rows)
 
 
-def _folha(titulo: str, ficha: str, tamanho: tuple[float, float]):
-    fig = plt.figure(figsize=tamanho, facecolor="white")
-    fig.text(0.03, 0.965, titulo, fontsize=17, weight="bold", color=COR["texto"], va="top")
-    fig.text(0.03, 0.915, ficha, fontsize=11, color=COR["suave"], va="top")
+def _sheet(title: str, profile: str, size_of: tuple[float, float]):
+    fig = plt.figure(figsize=size_of, facecolor="white")
+    fig.text(0.03, 0.965, title, fontsize=17, weight="bold", color=COLORS["text"], va="top")
+    fig.text(0.03, 0.915, profile, fontsize=11, color=COLORS["suave"], va="top")
     return fig
 
 
-def _mapa_de_mg(ax, aneis) -> None:
-    for anel in aneis:
-        ax.add_patch(Polygon(anel, closed=True, facecolor=COR["fundo"], edgecolor=COR["borda"], linewidth=1.2))
-    lons, lats = zip(*[p for anel in aneis for p in anel])
+def _mg_map(ax, rings) -> None:
+    for ring in rings:
+        ax.add_patch(Polygon(ring, closed=True, facecolor=COLORS["fundo"], edgecolor=COLORS["borda"], linewidth=1.2))
+    lons, lats = zip(*[p for ring in rings for p in ring])
     ax.set_xlim(min(lons) - 0.3, max(lons) + 0.3)
     ax.set_ylim(min(lats) - 0.3, max(lats) + 0.3)
     ax.set_aspect(1 / np.cos(np.radians(np.mean([min(lats), max(lats)]))))
     ax.axis("off")
 
 
-def figura_posicoes(est: pd.DataFrame, caminho: str) -> str:
-    aneis = geo.load_outline()
-    pos = ultima_posicao(est).dropna(subset=["lat", "lon"])
-    pos = pos.assign(em_mg=[geo.dentro(lo, la, aneis) for la, lo in zip(pos.lat, pos.lon)])
-    dentro, fora = pos[pos.em_mg], pos[~pos.em_mg]
-    anos = f"{int(est.year.min())} a {int(est.year.max())}"
-    fig = _folha("Where are the INMET stations in Minas Gerais?",
-                 f"{len(pos)} automatic stations, each at the position of its most recent year ({anos})", (10, 8.6))
+def figure_positions(station_frame: pd.DataFrame, path: str) -> str:
+    rings = geo.load_outline()
+    pos = last_position(station_frame).dropna(subset=["lat", "lon"])
+    pos = pos.assign(em_mg=[geo.inside(lo, la, rings) for la, lo in zip(pos.lat, pos.lon)])
+    inside, outside = pos[pos.em_mg], pos[~pos.em_mg]
+    years = f"{int(station_frame.year.min())} a {int(station_frame.year.max())}"
+    fig = _sheet("Where are the INMET stations in Minas Gerais?",
+                 f"{len(pos)} automatic stations, each at the position of its most recent year ({years})", (10, 8.6))
     ax = fig.add_axes([0.03, 0.04, 0.94, 0.80])
-    _mapa_de_mg(ax, aneis)
-    ax.scatter(dentro.lon, dentro.lat, s=55, color=COR["linha"], edgecolor="white", linewidth=0.8, zorder=3)
-    if len(fora):
-        r = fora.iloc[0]
+    _mg_map(ax, rings)
+    ax.scatter(inside.lon, inside.lat, s=55, color=COLORS["row"], edgecolor="white", linewidth=0.8, zorder=3)
+    if len(outside):
+        r = outside.iloc[0]
         ax.text(0.0, 0.0, f"Off the map: {r.station_code} {r['name']}, coordinates outside MG (lat {r.lat:.1f}, lon {r.lon:.1f})",
-                transform=ax.transAxes, fontsize=11, color=COR["alerta"], va="bottom")
-    fig.savefig(caminho, dpi=150, facecolor="white")
+                transform=ax.transAxes, fontsize=11, color=COLORS["alerta"], va="bottom")
+    fig.savefig(path, dpi=150, facecolor="white")
     plt.close(fig)
-    return f"{len(dentro)} of {len(pos)} stations have coordinates inside MG; {len(fora)} has coordinates outside MG."
+    return f"{len(inside)} of {len(pos)} stations have coordinates inside MG; {len(outside)} has coordinates outside MG."
 
 
-def figura_deslocamentos(est: pd.DataFrame, caminho: str) -> str:
-    aneis = geo.load_outline()
-    desl = deslocamentos(est)
-    moveram = desl[desl.km > LIMITE_DESLOCAMENTO_KM].sort_values("km", ascending=False)
-    em_mg = pd.Series([geo.dentro(lo, la, aneis) for la, lo in zip(desl.lat1, desl.lon1)], index=desl.index)
-    ficaram = desl[(desl.km <= LIMITE_DESLOCAMENTO_KM) & em_mg]
-    fig = _folha("Which stations changed place?",
-                 f"{len(desl)} stations; arrow from the first to the last year of each, only those that moved more than {LIMITE_DESLOCAMENTO_KM} km",
+def figure_displacements(station_frame: pd.DataFrame, path: str) -> str:
+    rings = geo.load_outline()
+    moves = displacements(station_frame)
+    moved = moves[moves.km > MOVE_LIMIT_KM].sort_values("km", ascending=False)
+    em_mg = pd.Series([geo.inside(lo, la, rings) for la, lo in zip(moves.lat1, moves.lon1)], index=moves.index)
+    remaining = moves[(moves.km <= MOVE_LIMIT_KM) & em_mg]
+    fig = _sheet("Which stations changed place?",
+                 f"{len(moves)} stations; arrow from the first to the last year of each, only those that moved more than {MOVE_LIMIT_KM} km",
                  (10, 8.6))
     ax = fig.add_axes([0.03, 0.04, 0.94, 0.80])
-    _mapa_de_mg(ax, aneis)
-    ax.scatter(ficaram.lon1, ficaram.lat1, s=30, color=COR["neutro"], zorder=2)
-    for r in moveram.itertuples():
+    _mg_map(ax, rings)
+    ax.scatter(remaining.lon1, remaining.lat1, s=30, color=COLORS["neutro"], zorder=2)
+    for r in moved.itertuples():
         ax.annotate("", xy=(r.lon1, r.lat1), xytext=(r.lon0, r.lat0), zorder=4,
-                    arrowprops=dict(arrowstyle="-|>", color=COR["alerta"], lw=1.8, shrinkA=0, shrinkB=0))
-        ax.text(r.lon1 + 0.12, r.lat1 + 0.08, f"{r.station_code}  {r.km:.0f} km", fontsize=10.5, color=COR["alerta"], zorder=5)
-    fig.savefig(caminho, dpi=150, facecolor="white")
+                    arrowprops=dict(arrowstyle="-|>", color=COLORS["alerta"], lw=1.8, shrinkA=0, shrinkB=0))
+        ax.text(r.lon1 + 0.12, r.lat1 + 0.08, f"{r.station_code}  {r.km:.0f} km", fontsize=10.5, color=COLORS["alerta"], zorder=5)
+    fig.savefig(path, dpi=150, facecolor="white")
     plt.close(fig)
-    if moveram.empty:
-        return f"None of the {len(desl)} stations moved more than {LIMITE_DESLOCAMENTO_KM} km."
-    maior = moveram.iloc[0]
-    return (f"{len(moveram)} of {len(desl)} stations moved more than {LIMITE_DESLOCAMENTO_KM} km; "
-            f"the largest move was {maior.km:.0f} km ({maior.station_code}).")
+    if moved.empty:
+        return f"None of the {len(moves)} stations moved more than {MOVE_LIMIT_KM} km."
+    largest = moved.iloc[0]
+    return (f"{len(moved)} of {len(moves)} stations moved more than {MOVE_LIMIT_KM} km; "
+            f"the largest move was {largest.km:.0f} km ({largest.station_code}).")
 
 
-def _percentual_por_variavel(ausentes: pd.DataFrame) -> pd.DataFrame:
-    tabela = ausentes.assign(pct=100 * ausentes.ausentes / ausentes.linhas)
-    return tabela.pivot(index="variavel", columns="year", values="pct")
+def _share_by_variable(missing: pd.DataFrame) -> pd.DataFrame:
+    table_name = missing.assign(pct=100 * missing.missing / missing.rows)
+    return table_name.pivot(index="variable", columns="year", values="pct")
 
 
-def figura_ausentes(ausentes: pd.DataFrame, caminho: str) -> str:
-    pct = _percentual_por_variavel(ausentes)
-    total = ausentes.groupby("variavel")[["ausentes", "linhas"]].sum()
-    geral = (100 * total.ausentes / total.linhas).sort_values(ascending=False)
-    pct = pct.loc[geral.index]
-    horas = int(ausentes.groupby("year").linhas.max().sum())
-    anos = list(pct.columns)
-    fig = _folha("How much of each measure is missing, year by year?",
-                 f"{milhar(horas)} station hours in MG, {anos[0]} to {anos[-1]}; % of hours without a measure (radiation is counted apart, day and night)", (12.5, 9))
+def figure_missing(missing: pd.DataFrame, path: str) -> str:
+    pct = _share_by_variable(missing)
+    total = missing.groupby("variable")[["missing", "rows"]].sum()
+    overall = (100 * total.missing / total.rows).sort_values(ascending=False)
+    pct = pct.loc[overall.index]
+    hours = int(missing.groupby("year").rows.max().sum())
+    years = list(pct.columns)
+    fig = _sheet("How much of each measure is missing, year by year?",
+                 f"{thousands(hours)} station hours in MG, {years[0]} to {years[-1]}; % of hours without a measure (radiation is counted apart, day and night)", (12.5, 9))
     ax = fig.add_axes([0.30, 0.06, 0.66, 0.78])
-    teto = TETO_COR_AUSENTE
-    ax.imshow(pct.values, cmap="Reds", vmin=0, vmax=teto, aspect="auto")
-    ax.set_xticks(range(len(anos)), anos, fontsize=11)
-    ax.set_yticks(range(len(pct)), [ROTULO_AUSENTE[v] for v in pct.index], fontsize=11)
+    ceiling = MISSING_COLOR_CEILING
+    ax.imshow(pct.values, cmap="Reds", vmin=0, vmax=ceiling, aspect="auto")
+    ax.set_xticks(range(len(years)), years, fontsize=11)
+    ax.set_yticks(range(len(pct)), [MISSING_LABELS[v] for v in pct.index], fontsize=11)
     ax.xaxis.tick_top()
     for spine in ax.spines.values():
         spine.set_visible(False)
@@ -154,69 +154,69 @@ def figura_ausentes(ausentes: pd.DataFrame, caminho: str) -> str:
         for j in range(pct.shape[1]):
             v = pct.values[i, j]
             ax.text(j, i, f"{v:.0f}", ha="center", va="center", fontsize=10.5,
-                    color="white" if v > 0.6 * teto else COR["texto"])
-    fig.savefig(caminho, dpi=150, facecolor="white")
+                    color="white" if v > 0.6 * ceiling else COLORS["text"])
+    fig.savefig(path, dpi=150, facecolor="white")
     plt.close(fig)
-    noite = geral["c06n"]
-    comuns = geral.drop("c06n")
-    mais, menos = comuns.index[0], comuns.index[-1]
-    return (f"Radiation has no measure in {noite:.0f}% of the night hours; apart from that, the measure missing most is "
-            f"{ROTULO_AUSENTE[mais]} ({comuns[mais]:.0f}% of hours) and the one missing least is {ROTULO_AUSENTE[menos]} ({comuns[menos]:.0f}%).")
+    night = overall["c06n"]
+    common = overall.drop("c06n")
+    most, least = common.index[0], common.index[-1]
+    return (f"Radiation has no measure in {night:.0f}% of the night hours; apart from that, the measure missing most is "
+            f"{MISSING_LABELS[most]} ({common[most]:.0f}% of hours) and the one missing least is {MISSING_LABELS[least]} ({common[least]:.0f}%).")
 
 
-def figura_valores_tipicos(faixas: pd.DataFrame, caminho: str) -> str:
-    anos = sorted(faixas.year.unique())
-    fig = _folha("Did the typical value of each measure change over the years?",
-                 f"median of each year and band with 98% of the values, measured hours only; MG, {anos[0]} to {anos[-1]}; "
+def figure_typical_values(bands: pd.DataFrame, path: str) -> str:
+    years = sorted(bands.year.unique())
+    fig = _sheet("Did the typical value of each measure change over the years?",
+                 f"median of each year and band with 98% of the values, measured hours only; MG, {years[0]} to {years[-1]}; "
                  "dashed line: 2019, when the file format changed", (15, 10))
-    saltos = []
-    for k, station_code in enumerate(MEDIDAS):
+    jumps = []
+    for k, station_code in enumerate(MEASURES):
         ax = fig.add_axes([0.04 + (k % 4) * 0.24, 0.74 - (k // 4) * 0.175, 0.20, 0.11])
-        g = faixas[faixas.variavel == station_code].sort_values("year")
-        ax.fill_between(g.year, g.p01, g.p99, color=COR["fundo"], edgecolor="none")
-        ax.plot(g.year, g.mediana, color=COR["linha"], linewidth=2, marker="o", markersize=3.5)
-        ax.axvline(2018.5, color=COR["borda"], linestyle="--", linewidth=1)
-        ax.set_title(NOMES[station_code], fontsize=11, loc="left", color=COR["texto"])
-        ax.set_xticks([anos[0], 2019, anos[-1]])
+        g = bands[bands.variable == station_code].sort_values("year")
+        ax.fill_between(g.year, g.p01, g.p99, color=COLORS["fundo"], edgecolor="none")
+        ax.plot(g.year, g.median_value, color=COLORS["row"], linewidth=2, marker="o", markersize=3.5)
+        ax.axvline(2018.5, color=COLORS["borda"], linestyle="--", linewidth=1)
+        ax.set_title(LABELS[station_code], fontsize=11, loc="left", color=COLORS["text"])
+        ax.set_xticks([years[0], 2019, years[-1]])
         ax.tick_params(labelsize=9, length=2)
-        for lado in ("top", "right"):
-            ax.spines[lado].set_visible(False)
-        amplitude = float((g.p99 - g.p01).mean())
-        saltos.append((float(g.mediana.max() - g.mediana.min()) / amplitude if amplitude else 0.0, station_code, g))
-    fig.savefig(caminho, dpi=150, facecolor="white")
+        for side in ("top", "right"):
+            ax.spines[side].set_visible(False)
+        span = float((g.p99 - g.p01).mean())
+        jumps.append((float(g.median_value.max() - g.median_value.min()) / span if span else 0.0, station_code, g))
+    fig.savefig(path, dpi=150, facecolor="white")
     plt.close(fig)
-    salto, station_code, g = max(saltos, key=lambda s: s[0])
-    menor, maior = g.loc[g.mediana.idxmin()], g.loc[g.mediana.idxmax()]
-    return (f"The median of each measure changes at most {salto:.0%} of its value range between years; "
-            f"the largest case is {NOMES[station_code]}, from {menor.mediana:.1f} in {int(menor.year)} to {maior.mediana:.1f} in {int(maior.year)}.")
+    jump, station_code, g = max(jumps, key=lambda s: s[0])
+    smallest, largest = g.loc[g.median_value.idxmin()], g.loc[g.median_value.idxmax()]
+    return (f"The median of each measure changes at most {jump:.0%} of its value range between years; "
+            f"the largest case is {LABELS[station_code]}, from {smallest.median_value:.1f} in {int(smallest.year)} to {largest.median_value:.1f} in {int(largest.year)}.")
 
 
-def figura_altitude_temperatura(temp: pd.DataFrame, caminho: str) -> str:
+def figure_altitude_temperature(temp: pd.DataFrame, path: str) -> str:
     year = int(temp.year.max())
-    base = temp[(temp.year == year) & (temp.cobertura >= COBERTURA_MINIMA)].dropna(subset=["alt", "temp_media"])
-    angular, linear = np.polyfit(base.alt, base.temp_media, 1)
-    residuo = base.temp_media - (angular * base.alt + linear)
-    fora = base[residuo.abs() > DESVIO_TEMPERATURA_C]
-    dentro = base.drop(fora.index)
-    por_km = -angular * 1000
-    fig = _folha("Does temperature fall with altitude as physics expects?",
+    base = temp[(temp.year == year) & (temp.coverage >= MIN_COVERAGE)].dropna(subset=["alt", "mean_temperature"])
+    angular, linear = np.polyfit(base.alt, base.mean_temperature, 1)
+    residue = base.mean_temperature - (angular * base.alt + linear)
+    outside = base[residue.abs() > TEMPERATURE_DEVIATION_C]
+    inside = base.drop(outside.index)
+    per_km = -angular * 1000
+    fig = _sheet("Does temperature fall with altitude as physics expects?",
                  f"{len(base)} stations in {year}; mean temperature of the year against altitude; "
-                 f"only stations with at least {COBERTURA_MINIMA:.0%} of the hours measured", (10, 8))
+                 f"only stations with at least {MIN_COVERAGE:.0%} of the hours measured", (10, 8))
     ax = fig.add_axes([0.10, 0.10, 0.86, 0.74])
     x = np.array([base.alt.min(), base.alt.max()])
-    ax.plot(x, angular * x + linear, color=COR["linha"], linewidth=2, label=f"observed: {por_km:.1f} °C per 1000 m")
-    ax.plot(x, (angular * x.mean() + linear) - (GRADIENTE_PADRAO_C_POR_KM / 1000) * (x - x.mean()), color=COR["borda"],
-            linewidth=2, linestyle="--", label=f"expected: {GRADIENTE_PADRAO_C_POR_KM:.1f} °C per 1000 m")
-    ax.scatter(dentro.alt, dentro.temp_media, s=50, color=COR["neutro"], zorder=3)
-    ax.scatter(fora.alt, fora.temp_media, s=60, color=COR["alerta"], zorder=4)
-    for r in fora.itertuples():
-        ax.annotate(r.station_code, (r.alt, r.temp_media), xytext=(6, 5), textcoords="offset points", fontsize=10.5, color=COR["alerta"])
+    ax.plot(x, angular * x + linear, color=COLORS["row"], linewidth=2, label=f"observed: {per_km:.1f} °C per 1000 m")
+    ax.plot(x, (angular * x.mean() + linear) - (STANDARD_LAPSE_C_PER_KM / 1000) * (x - x.mean()), color=COLORS["borda"],
+            linewidth=2, linestyle="--", label=f"expected: {STANDARD_LAPSE_C_PER_KM:.1f} °C per 1000 m")
+    ax.scatter(inside.alt, inside.mean_temperature, s=50, color=COLORS["neutro"], zorder=3)
+    ax.scatter(outside.alt, outside.mean_temperature, s=60, color=COLORS["alerta"], zorder=4)
+    for r in outside.itertuples():
+        ax.annotate(r.station_code, (r.alt, r.mean_temperature), xytext=(6, 5), textcoords="offset points", fontsize=10.5, color=COLORS["alerta"])
     ax.set_xlabel("Altitude (m)", fontsize=12)
     ax.set_ylabel("Mean temperature of the year (°C)", fontsize=12)
     ax.legend(frameon=False, fontsize=11, loc="upper right")
-    for lado in ("top", "right"):
-        ax.spines[lado].set_visible(False)
-    fig.savefig(caminho, dpi=150, facecolor="white")
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    fig.savefig(path, dpi=150, facecolor="white")
     plt.close(fig)
-    return (f"Temperature falls {por_km:.1f} °C every 1000 m (the standard atmosphere falls {GRADIENTE_PADRAO_C_POR_KM:.1f}); "
-            f"{len(fora)} stations are more than {DESVIO_TEMPERATURA_C} °C away from the trend.")
+    return (f"Temperature falls {per_km:.1f} °C every 1000 m (the standard atmosphere falls {STANDARD_LAPSE_C_PER_KM:.1f}); "
+            f"{len(outside)} stations are more than {TEMPERATURE_DEVIATION_C} °C away from the trend.")

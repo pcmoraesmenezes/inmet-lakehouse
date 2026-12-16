@@ -1,6 +1,6 @@
 CREATE SCHEMA dw;
 
-CREATE TABLE dw.estacao (
+CREATE TABLE dw.station (
     station_code            text PRIMARY KEY,
     name           text NOT NULL,
     state             char(2) NOT NULL,
@@ -11,8 +11,8 @@ CREATE TABLE dw.estacao (
     founded_on  date
 );
 
-CREATE TABLE dw.medicao (
-    station_code                 text NOT NULL REFERENCES dw.estacao (station_code),
+CREATE TABLE dw.measurement (
+    station_code                 text NOT NULL REFERENCES dw.station (station_code),
     observed_at_utc       timestamp NOT NULL,
     precip_mm           real,
     pressure_mb          real,
@@ -34,28 +34,28 @@ CREATE TABLE dw.medicao (
     PRIMARY KEY (station_code, observed_at_utc)
 ) PARTITION BY RANGE (observed_at_utc);
 
-CREATE TABLE dw.medicao_2016 PARTITION OF dw.medicao FOR VALUES FROM ('2016-01-01') TO ('2017-01-01');
-CREATE TABLE dw.medicao_2017 PARTITION OF dw.medicao FOR VALUES FROM ('2017-01-01') TO ('2018-01-01');
-CREATE TABLE dw.medicao_2018 PARTITION OF dw.medicao FOR VALUES FROM ('2018-01-01') TO ('2019-01-01');
-CREATE TABLE dw.medicao_2019 PARTITION OF dw.medicao FOR VALUES FROM ('2019-01-01') TO ('2020-01-01');
-CREATE TABLE dw.medicao_2020 PARTITION OF dw.medicao FOR VALUES FROM ('2020-01-01') TO ('2021-01-01');
-CREATE TABLE dw.medicao_2021 PARTITION OF dw.medicao FOR VALUES FROM ('2021-01-01') TO ('2022-01-01');
-CREATE TABLE dw.medicao_2022 PARTITION OF dw.medicao FOR VALUES FROM ('2022-01-01') TO ('2023-01-01');
-CREATE TABLE dw.medicao_2023 PARTITION OF dw.medicao FOR VALUES FROM ('2023-01-01') TO ('2024-01-01');
-CREATE TABLE dw.medicao_2024 PARTITION OF dw.medicao FOR VALUES FROM ('2024-01-01') TO ('2025-01-01');
-CREATE TABLE dw.medicao_2025 PARTITION OF dw.medicao FOR VALUES FROM ('2025-01-01') TO ('2026-01-01');
-CREATE TABLE dw.medicao_outros PARTITION OF dw.medicao DEFAULT;
+CREATE TABLE dw.measurement_2016 PARTITION OF dw.measurement FOR VALUES FROM ('2016-01-01') TO ('2017-01-01');
+CREATE TABLE dw.measurement_2017 PARTITION OF dw.measurement FOR VALUES FROM ('2017-01-01') TO ('2018-01-01');
+CREATE TABLE dw.measurement_2018 PARTITION OF dw.measurement FOR VALUES FROM ('2018-01-01') TO ('2019-01-01');
+CREATE TABLE dw.measurement_2019 PARTITION OF dw.measurement FOR VALUES FROM ('2019-01-01') TO ('2020-01-01');
+CREATE TABLE dw.measurement_2020 PARTITION OF dw.measurement FOR VALUES FROM ('2020-01-01') TO ('2021-01-01');
+CREATE TABLE dw.measurement_2021 PARTITION OF dw.measurement FOR VALUES FROM ('2021-01-01') TO ('2022-01-01');
+CREATE TABLE dw.measurement_2022 PARTITION OF dw.measurement FOR VALUES FROM ('2022-01-01') TO ('2023-01-01');
+CREATE TABLE dw.measurement_2023 PARTITION OF dw.measurement FOR VALUES FROM ('2023-01-01') TO ('2024-01-01');
+CREATE TABLE dw.measurement_2024 PARTITION OF dw.measurement FOR VALUES FROM ('2024-01-01') TO ('2025-01-01');
+CREATE TABLE dw.measurement_2025 PARTITION OF dw.measurement FOR VALUES FROM ('2025-01-01') TO ('2026-01-01');
+CREATE TABLE dw.measurement_other PARTITION OF dw.measurement DEFAULT;
 
 -- Índice comum na data: a carga grava uma estação por vez, e o BRIN não se mostrou útil nessa ordem física.
-CREATE INDEX medicao_data_idx ON dw.medicao (observed_at_utc);
+CREATE INDEX measurement_time_idx ON dw.measurement (observed_at_utc);
 
-CREATE TABLE dw.carga (
+CREATE TABLE dw.load (
     id       bigserial PRIMARY KEY,
     year      smallint NOT NULL,
-    arquivo  text NOT NULL,
-    linhas   integer,
-    inicio   timestamptz NOT NULL DEFAULT now(),
-    fim      timestamptz,
-    status   text NOT NULL DEFAULT 'rodando' CHECK (status IN ('rodando', 'ok', 'erro')),
-    erro     text
+    source_file  text NOT NULL,
+    row_count   integer,
+    started_at   timestamptz NOT NULL DEFAULT now(),
+    finished_at      timestamptz,
+    status   text NOT NULL DEFAULT 'running' CHECK (status IN ('running', 'ok', 'error')),
+    error_message     text
 );

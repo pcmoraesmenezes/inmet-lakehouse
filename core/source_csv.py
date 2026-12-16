@@ -2,15 +2,15 @@
 import re
 
 
-def formato(conteudo: bytes) -> tuple[str, str]:
+def file_format(content: bytes) -> tuple[str, str]:
     """Encoding and separator, from the whole file and from the first line."""
     try:
-        conteudo.decode("utf-8")
-        codificacao = "UTF-8"
+        content.decode("utf-8")
+        encoding_name = "UTF-8"
     except UnicodeDecodeError:
-        codificacao = "ISO-8859-1"
-    cabecalho = conteudo.split(b"\n", 1)[0]
-    return codificacao, ";" if cabecalho.count(b";") >= cabecalho.count(b",") else ","
+        encoding_name = "ISO-8859-1"
+    header = content.split(b"\n", 1)[0]
+    return encoding_name, ";" if header.count(b";") >= header.count(b",") else ","
 
 
 def delta_column_name(name: str) -> str:

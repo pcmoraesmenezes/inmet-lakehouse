@@ -11,44 +11,44 @@ def distances_km(lat: float, lon: float, lats: np.ndarray, lons: np.ndarray) -> 
     return 2 * EARTH_RADIUS_KM * np.arcsin(np.sqrt(a))
 
 
-def points_by_year(geracao: pd.DataFrame, ligados: pd.DataFrame) -> pd.DataFrame:
+def points_by_year(generation: pd.DataFrame, linked: pd.DataFrame) -> pd.DataFrame:
     """Adds to each unit and year the median coordinate of the plants active in that year."""
-    com_local = ligados.loc[ligados.has_coordinates.eq(True), ["unidade", "inicio", "fim", "lat", "lon"]]
-    pares = geracao[["unidade", "year"]].drop_duplicates().merge(com_local, on="unidade")
-    inicio_ano = pd.to_datetime(pares.year.astype(str) + "-01-01")
-    fim_ano = pd.to_datetime(pares.year.astype(str) + "-12-31")
-    vigente = (pares.inicio.isna() | (pares.inicio <= fim_ano)) & (pares.fim.isna() | (pares.fim >= inicio_ano))
+    with_location = linked.loc[linked.has_coordinates.eq(True), ["unit", "start", "end", "lat", "lon"]]
+    pairs = generation[["unit", "year"]].drop_duplicates().merge(with_location, on="unit")
+    year_start = pd.to_datetime(pairs.year.astype(str) + "-01-01")
+    year_end = pd.to_datetime(pairs.year.astype(str) + "-12-31")
+    active = (pairs.start.isna() | (pairs.start <= year_end)) & (pairs.end.isna() | (pairs.end >= year_start))
     # Median: one wrong coordinate in the registry would drag the mean by hundreds of kilometres.
-    pontos = pares[vigente].groupby(["unidade", "year"])[["lat", "lon"]].median().reset_index()
-    return geracao.merge(pontos, on=["unidade", "year"], how="left")
+    points = pairs[active].groupby(["unit", "year"])[["lat", "lon"]].median().reset_index()
+    return generation.merge(points, on=["unit", "year"], how="left")
 
 
-def nearest(pontos: pd.DataFrame, estacoes: pd.DataFrame) -> pd.DataFrame:
+def nearest(points: pd.DataFrame, stations: pd.DataFrame) -> pd.DataFrame:
     """For each point, the nearest station of the same year and the distance; empty when there is none."""
-    por_ano = {year: (g.station_code.to_numpy(), g.lat.to_numpy(float), g.lon.to_numpy(float)) for year, g in estacoes.groupby("year")}
-    achados = []
-    for p in pontos.itertuples():
-        if pd.isna(p.lat) or p.year not in por_ano:
-            achados.append((None, float("nan")))
+    by_year = {year: (g.station_code.to_numpy(), g.lat.to_numpy(float), g.lon.to_numpy(float)) for year, g in stations.groupby("year")}
+    found = []
+    for p in points.itertuples():
+        if pd.isna(p.lat) or p.year not in by_year:
+            found.append((None, float("nan")))
             continue
-        cods, lats, lons = por_ano[p.year]
+        station_codes, lats, lons = by_year[p.year]
         km = distances_km(p.lat, p.lon, lats, lons)
         i = int(np.argmin(km))
-        achados.append((cods[i], float(km[i])))
-    return pontos.assign(estacao=[c for c, _ in achados], km=[k for _, k in achados])
+        found.append((station_codes[i], float(km[i])))
+    return points.assign(station=[c for c, _ in found], km=[k for _, k in found])
 
 
-def juncao(medidas: pd.DataFrame, limite_km: float) -> pd.DataFrame:
+def juncao(measures: pd.DataFrame, limit_km: float) -> pd.DataFrame:
     """One row per unit and year, with station and distance only when it is within the limit."""
-    fora = ~(medidas.km <= limite_km)
-    tabela = medidas[["tipo", "unidade", "year", "estacao", "km"]].copy()
-    tabela.loc[fora, "estacao"] = None
-    tabela.loc[fora, "km"] = float("nan")
-    return tabela
+    outside = ~(measures.km <= limit_km)
+    table_name = measures[["plant_type", "unit", "year", "station", "km"]].copy()
+    table_name.loc[outside, "station"] = None
+    table_name.loc[outside, "km"] = float("nan")
+    return table_name
 
 
-def cobertura(medidas: pd.DataFrame, limites: list[int]) -> pd.DataFrame:
+def coverage(measures: pd.DataFrame, limits_of: list[int]) -> pd.DataFrame:
     """Share of the energy of each type with a station within each limit."""
-    total = medidas.groupby("tipo").mwh.sum()
-    return pd.DataFrame({f"{limite} km": 100 * medidas[medidas.km <= limite].groupby("tipo").mwh.sum().reindex(total.index, fill_value=0) / total
-                         for limite in limites}).round(1)
+    total = measures.groupby("plant_type").mwh.sum()
+    return pd.DataFrame({f"{limit} km": 100 * measures[measures.km <= limit].groupby("plant_type").mwh.sum().reindex(total.index, fill_value=0) / total
+                         for limit in limits_of}).round(1)

@@ -12,4 +12,4 @@ def test_zip_republicado_ou_nunca_aprovado_volta():
 
 
 def test_ano_forcado_volta_mesmo_sem_mudar():
-    assert pending_years(MANIFEST, {2023: "a", 2024: "b"}, forcar=(2024,)) == [2024]
+    assert pending_years(MANIFEST, {2023: "a", 2024: "b"}, forced=(2024,)) == [2024]

@@ -5,7 +5,7 @@
       "displayName": "Solar Radiation Measurements by Station and Region",
       "config": {
         "version": "1.1",
-        "source": "\nSELECT name AS estacao, state, latitude, longitude, ROUND(valor, 2) AS valor FROM (SELECT station_code, name, state, region, latitude, longitude, soma, divisor, soma / divisor AS valor FROM (SELECT station_code, name, state, region, latitude, longitude, SUM(soma) AS soma, COUNT(*) * 3600 AS divisor FROM (SELECT e.station_code, e.name, e.state, e.region, e.lat AS latitude, e.lon AS longitude, sum(cast(round(m.radiation_kj_m2, 1) as decimal(14, 1))) AS soma, COUNT(m.radiation_kj_m2) AS horas FROM workspace.gold.fact_measurement_hourly m JOIN workspace.gold.dim_station e ON e.station_sk = m.station_sk WHERE m.observed_at_utc >= '2024-01-01' AND m.observed_at_utc < '2025-01-01' GROUP BY e.station_code, e.name, e.state, e.region, e.lat, e.lon, CAST(m.observed_at_utc AS DATE) HAVING COUNT(CASE WHEN m.radiation_kj_m2 > 0 THEN 1 END) >= 10) d GROUP BY station_code, name, state, region, latitude, longitude HAVING COUNT(*) >= 330) s) t WHERE valor >= 3",
+        "source": "\nSELECT name AS station, state, latitude, longitude, ROUND(value, 2) AS value FROM (SELECT station_code, name, state, region, latitude, longitude, value_sum, divisor, value_sum / divisor AS value FROM (SELECT station_code, name, state, region, latitude, longitude, SUM(value_sum) AS value_sum, COUNT(*) * 3600 AS divisor FROM (SELECT e.station_code, e.name, e.state, e.region, e.lat AS latitude, e.lon AS longitude, sum(cast(round(m.radiation_kj_m2, 1) as decimal(14, 1))) AS value_sum, COUNT(m.radiation_kj_m2) AS hours FROM workspace.gold.fact_measurement_hourly m JOIN workspace.gold.dim_station e ON e.station_sk = m.station_sk WHERE m.observed_at_utc >= '2024-01-01' AND m.observed_at_utc < '2025-01-01' GROUP BY e.station_code, e.name, e.state, e.region, e.lat, e.lon, CAST(m.observed_at_utc AS DATE) HAVING COUNT(CASE WHEN m.radiation_kj_m2 > 0 THEN 1 END) >= 10) d GROUP BY station_code, name, state, region, latitude, longitude HAVING COUNT(*) >= 330) s) t WHERE value >= 3",
         "dimensions": [
           {
             "expr": "source.*"
@@ -26,7 +26,7 @@
       "displayName": "Annual wind speed averages by station and location",
       "config": {
         "version": "1.1",
-        "source": " SELECT name AS estacao, state, latitude, longitude, ROUND(valor, 2) AS valor FROM (SELECT station_code, name, state, region, latitude, longitude, soma, divisor, soma / divisor AS valor FROM (SELECT station_code, name, state, region,    \n  latitude, longitude, SUM(soma) AS soma, SUM(horas) AS divisor FROM (SELECT e.station_code, e.name, e.state, e.region, e.lat AS latitude, e.lon AS longitude, sum(cast(round(m.wind_speed_ms, 1) as decimal(14, 1))) AS soma,  \n  COUNT(m.wind_speed_ms) AS horas FROM workspace.gold.fact_measurement_hourly m JOIN workspace.gold.dim_station e ON e.station_sk = m.station_sk WHERE m.observed_at_utc >= '2024-01-01' AND m.observed_at_utc <  \n  '2025-01-01' GROUP BY e.station_code, e.name, e.state, e.region, e.lat, e.lon, CAST(m.observed_at_utc AS DATE) HAVING COUNT(m.wind_speed_ms) >= 18) d GROUP BY station_code, name, state, region, latitude, longitude HAVING COUNT(*) >=    \n  330) s) t WHERE valor >= 0.3",
+        "source": " SELECT name AS station, state, latitude, longitude, ROUND(value, 2) AS value FROM (SELECT station_code, name, state, region, latitude, longitude, value_sum, divisor, value_sum / divisor AS value FROM (SELECT station_code, name, state, region,    \n  latitude, longitude, SUM(value_sum) AS value_sum, SUM(hours) AS divisor FROM (SELECT e.station_code, e.name, e.state, e.region, e.lat AS latitude, e.lon AS longitude, sum(cast(round(m.wind_speed_ms, 1) as decimal(14, 1))) AS value_sum,  \n  COUNT(m.wind_speed_ms) AS hours FROM workspace.gold.fact_measurement_hourly m JOIN workspace.gold.dim_station e ON e.station_sk = m.station_sk WHERE m.observed_at_utc >= '2024-01-01' AND m.observed_at_utc <  \n  '2025-01-01' GROUP BY e.station_code, e.name, e.state, e.region, e.lat, e.lon, CAST(m.observed_at_utc AS DATE) HAVING COUNT(m.wind_speed_ms) >= 18) d GROUP BY station_code, name, state, region, latitude, longitude HAVING COUNT(*) >=    \n  330) s) t WHERE value >= 0.3",
         "dimensions": [
           {
             "expr": "source.*"
@@ -58,8 +58,8 @@
                   "datasetName": "087478dd",
                   "fields": [
                     {
-                      "name": "valor",
-                      "expression": "`valor`"
+                      "name": "value",
+                      "expression": "`value`"
                     },
                     {
                       "name": "latitude",
@@ -98,7 +98,7 @@
                   }
                 },
                 "color": {
-                  "fieldName": "valor",
+                  "fieldName": "value",
                   "displayName": "metros por segundo",
                   "scale": {
                     "type": "quantitative",
@@ -134,8 +134,8 @@
                   "datasetName": "cc9c1413",
                   "fields": [
                     {
-                      "name": "valor",
-                      "expression": "`valor`"
+                      "name": "value",
+                      "expression": "`value`"
                     },
                     {
                       "name": "latitude",
@@ -174,7 +174,7 @@
                   }
                 },
                 "color": {
-                  "fieldName": "valor",
+                  "fieldName": "value",
                   "displayName": "kWh por m²",
                   "scale": {
                     "type": "quantitative",

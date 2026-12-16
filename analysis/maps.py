@@ -15,56 +15,56 @@ from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import Polygon
 
 from core import geo
-from analysis.stations_outside_state import fora_da_uf
-from analysis.figures import COR, _folha
-from dashboards.map_queries import MAPAS, Mapa, resumo_do_mapa, sql_por_estacao
-from drills.parity import origem_da_ouro
-from warehouse.connection import abrir
+from analysis.stations_outside_state import outside_state
+from analysis.figures import COLORS, _sheet
+from dashboards.map_queries import MAPS, MapSpec, map_fingerprint, sql_por_estacao
+from drills.parity import gold_origin
+from warehouse.connection import open_connection
 
-SAIDA = Path(__file__).resolve().parent.parent / "dashboards" / "screenshots"
+OUTPUT = Path(__file__).resolve().parent.parent / "dashboards" / "screenshots"
 # Without this limit the oceanic islands of the outline shrink the continent.
-LONGITUDE_LESTE_DO_CONTINENTE = -34.5
+MAINLAND_EAST_LONGITUDE = -34.5
 
 
-def desenhar(mapa: Mapa, estacoes: pd.DataFrame, suspeitas: int, year: int) -> None:
-    fig = _folha(mapa.pergunta,
-                 f"{len(estacoes)} INMET stations in {year}: {mapa.leitura}. "
-                 f"Off the map, {suspeitas} with a suspect reading.", (10, 10))
+def draw(map_spec: MapSpec, stations: pd.DataFrame, suspects: int, year: int) -> None:
+    fig = _sheet(map_spec.question,
+                 f"{len(stations)} INMET stations in {year}: {map_spec.reading}. "
+                 f"Off the map, {suspects} with a suspect reading.", (10, 10))
     ax = fig.add_axes([0.02, 0.02, 0.84, 0.86])
-    for aneis in geo.load_outlines().values():
-        for anel in aneis:
-            ax.add_patch(Polygon(anel, closed=True, facecolor="white", edgecolor=COR["borda"], linewidth=0.8))
-    pontos = ax.scatter(estacoes.lon, estacoes.lat, c=estacoes.valor,
-                        cmap=LinearSegmentedColormap.from_list(mapa.arquivo, mapa.cores), s=48,
-                        edgecolor=COR["texto"], linewidth=0.3, zorder=3)
-    ax.set_xlim(-74.5, max(LONGITUDE_LESTE_DO_CONTINENTE, estacoes.lon.max() + 0.5))
+    for rings in geo.load_outlines().values():
+        for ring in rings:
+            ax.add_patch(Polygon(ring, closed=True, facecolor="white", edgecolor=COLORS["borda"], linewidth=0.8))
+    points = ax.scatter(stations.lon, stations.lat, c=stations.value,
+                        cmap=LinearSegmentedColormap.from_list(map_spec.source_file, map_spec.palette), s=48,
+                        edgecolor=COLORS["text"], linewidth=0.3, zorder=3)
+    ax.set_xlim(-74.5, max(MAINLAND_EAST_LONGITUDE, stations.lon.max() + 0.5))
     ax.set_ylim(-34.5, 6)
     ax.set_aspect(1 / np.cos(np.radians(-15)))
     ax.axis("off")
-    barra = fig.colorbar(pontos, cax=fig.add_axes([0.88, 0.25, 0.022, 0.40]))
-    barra.ax.set_title(mapa.unidade, fontsize=11, color=COR["texto"], pad=10)
-    barra.outline.set_visible(False)
-    fig.savefig(SAIDA / mapa.arquivo, dpi=130, facecolor="white")
+    bar = fig.colorbar(points, cax=fig.add_axes([0.88, 0.25, 0.022, 0.40]))
+    bar.ax.set_title(map_spec.unit, fontsize=11, color=COLORS["text"], pad=10)
+    bar.outline.set_visible(False)
+    fig.savefig(OUTPUT / map_spec.source_file, dpi=130, facecolor="white")
     plt.close(fig)
 
 
 def main() -> int:
     year = int(sys.argv[1])
-    origem = origem_da_ouro([(station_code, a) for (_, station_code, _), anos in fora_da_uf().items() for a, _ in anos])
-    SAIDA.mkdir(exist_ok=True)
-    with abrir(autocommit=True) as con, con.cursor() as cur:
-        for mapa in MAPAS:
-            cur.execute(sql_por_estacao(mapa, "postgres", origem, year))
-            registros = cur.fetchall()
-            print(f"mapa {mapa.arquivo} {resumo_do_mapa(registros)}")
-            colunas = ["station_code", "name", "state", "region", "lat", "lon", "soma", "divisor", "valor"]
-            todas = pd.DataFrame(registros, columns=colunas).astype({"valor": float}).sort_values("station_code")
-            estacoes = todas[todas.valor >= mapa.suspeito_abaixo_de]
-            desenhar(mapa, estacoes, len(todas) - len(estacoes), year)
-            print(f"{mapa.arquivo}: {len(estacoes)} on the map, {len(todas) - len(estacoes)} suspect, "
-                  f"minimum {estacoes.valor.min():.2f}, median {estacoes.valor.median():.2f}, "
-                  f"maximum {estacoes.valor.max():.2f}")
-            print(estacoes.groupby("region").valor.agg(["count", "median"]).sort_values("median", ascending=False).round(2))
+    origin = gold_origin([(station_code, a) for (_, station_code, _), years in outside_state().items() for a, _ in years])
+    OUTPUT.mkdir(exist_ok=True)
+    with open_connection(autocommit=True) as con, con.cursor() as cur:
+        for map_spec in MAPS:
+            cur.execute(sql_por_estacao(map_spec, "postgres", origin, year))
+            records = cur.fetchall()
+            print(f"map_spec {map_spec.source_file} {map_fingerprint(records)}")
+            column_names = ["station_code", "name", "state", "region", "lat", "lon", "value_sum", "divisor", "value"]
+            all_rows = pd.DataFrame(records, columns=column_names).astype({"value": float}).sort_values("station_code")
+            stations = all_rows[all_rows.value >= map_spec.suspect_below]
+            draw(map_spec, stations, len(all_rows) - len(stations), year)
+            print(f"{map_spec.source_file}: {len(stations)} on the map, {len(all_rows) - len(stations)} suspect, "
+                  f"minimum {stations.value.min():.2f}, median {stations.value.median():.2f}, "
+                  f"maximum {stations.value.max():.2f}")
+            print(stations.groupby("region").value.agg(["count", "median"]).sort_values("median", ascending=False).round(2))
     return 0
 
 

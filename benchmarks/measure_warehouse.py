@@ -4,50 +4,50 @@ import time
 
 import psycopg
 
-from warehouse.connection import abrir
+from warehouse.connection import open_connection
 from core.source_files import MG_CSV_DIR
-from warehouse.run import processar
+from warehouse.run import process_file
 
-ANO, ESTACAO, DIA = 2025, "A502", "2025-03-15"
-REPETICOES = 3
-CONSULTA_DIA = ("SELECT count(*) FROM dw.medicao WHERE observed_at_utc >= %s "
+YEAR, STATION, DAY = 2025, "A502", "2025-03-15"
+REPETITIONS = 3
+DAY_QUERY = ("SELECT count(*) FROM dw.measurement WHERE observed_at_utc >= %s "
                 "AND observed_at_utc < %s::date + 1")
 
 
-def tempo_da_consulta(cur: psycopg.Cursor, sql: str, params: tuple) -> float:
+def query_time(cur: psycopg.Cursor, sql: str, params: tuple) -> float:
     cur.execute("EXPLAIN (ANALYZE) " + sql, params)
-    texto = "\n".join(linha[0] for linha in cur.fetchall())
-    return float(re.search(r"Execution Time: ([\d.]+) ms", texto).group(1))
+    text = "\n".join(row[0] for row in cur.fetchall())
+    return float(re.search(r"Execution Time: ([\d.]+) ms", text).group(1))
 
 
 def main() -> None:
-    with abrir() as dw, abrir(autocommit=True) as ctl:
+    with open_connection() as dw, open_connection(autocommit=True) as ctl:
         cur = dw.cursor()
-        cur.execute("SELECT count(*), pg_size_pretty(pg_relation_size('dw.medicao')), "
-                    "pg_size_pretty(pg_indexes_size('dw.medicao')), pg_size_pretty(pg_database_size(current_database())) "
-                    "FROM dw.medicao")
-        linhas, tabela, indice, banco = cur.fetchone()
-        print(f"measurement: {linhas} rows, table {tabela}, indexes {indice}, database {banco}")
+        cur.execute("SELECT count(*), pg_size_pretty(pg_relation_size('dw.measurement')), "
+                    "pg_size_pretty(pg_indexes_size('dw.measurement')), pg_size_pretty(pg_database_size(current_database())) "
+                    "FROM dw.measurement")
+        rows, table_name, index_size, database = cur.fetchone()
+        print(f"measurement: {rows} rows, table {table_name}, indexes {index_size}, database {database}")
 
-        arquivo = next((MG_CSV_DIR / str(ANO)).glob(f"*_{ESTACAO}_*.CSV"))
-        tempos = []
-        for _ in range(REPETICOES):
-            inicio = time.perf_counter()
-            regravadas = processar(dw, ctl, ANO, arquivo)
-            tempos.append(time.perf_counter() - inicio)
-        print(f"reprocess {ESTACAO} of {ANO}, the smallest unit of the ETL: {regravadas} rows, "
-              f"{', '.join(f'{t:.2f}s' for t in tempos)}")
+        source_file = next((MG_CSV_DIR / str(YEAR)).glob(f"*_{STATION}_*.CSV"))
+        times = []
+        for _ in range(REPETITIONS):
+            start = time.perf_counter()
+            rewritten = process_file(dw, ctl, YEAR, source_file)
+            times.append(time.perf_counter() - start)
+        print(f"reprocess {STATION} of {YEAR}, the smallest unit of the ETL: {rewritten} rows, "
+              f"{', '.join(f'{t:.2f}s' for t in times)}")
 
-        inicio = time.perf_counter()
-        cur.execute("DELETE FROM dw.medicao WHERE station_code = %s AND observed_at_utc >= %s AND observed_at_utc < %s::date + 1",
-                    (ESTACAO, DIA, DIA))
-        apagadas = cur.rowcount
+        start = time.perf_counter()
+        cur.execute("DELETE FROM dw.measurement WHERE station_code = %s AND observed_at_utc >= %s AND observed_at_utc < %s::date + 1",
+                    (STATION, DAY, DAY))
+        deleted = cur.rowcount
         dw.rollback()
-        print(f"DELETE of 1 day of {ESTACAO} ({apagadas} rows, discarded): {(time.perf_counter() - inicio) * 1000:.1f} ms")
+        print(f"DELETE of 1 day of {STATION} ({deleted} rows, discarded): {(time.perf_counter() - start) * 1000:.1f} ms")
 
-        print(f"1 day query, all stations: {tempo_da_consulta(cur, CONSULTA_DIA, (DIA, DIA)):.1f} ms")
-        por_estacao = CONSULTA_DIA + " AND station_code = %s"
-        print(f"1 day query, 1 station: {tempo_da_consulta(cur, por_estacao, (DIA, DIA, ESTACAO)):.1f} ms")
+        print(f"1 day query, all stations: {query_time(cur, DAY_QUERY, (DAY, DAY)):.1f} ms")
+        by_station = DAY_QUERY + " AND station_code = %s"
+        print(f"1 day query, 1 station: {query_time(cur, by_station, (DAY, DAY, STATION)):.1f} ms")
 
 
 if __name__ == "__main__":

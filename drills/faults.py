@@ -4,75 +4,75 @@
 TEMPERATURE_FIELD, WIND_FIELD = 7, 18
 
 
-def _linhas(conteudo: bytes) -> list[bytes]:
-    return conteudo.splitlines()
+def _lines(content: bytes) -> list[bytes]:
+    return content.splitlines()
 
 
-def _join_lines(linhas: list[bytes]) -> bytes:
-    return b"\r\n".join(linhas) + b"\r\n"
+def _join_lines(rows: list[bytes]) -> bytes:
+    return b"\r\n".join(rows) + b"\r\n"
 
 
-def _on_first_file(arquivos: dict, mudar) -> dict:
-    name = sorted(arquivos)[0]
-    return {**arquivos, name: _join_lines(mudar(_linhas(arquivos[name])))}
+def _on_first_file(source_files: dict, change) -> dict:
+    name = sorted(source_files)[0]
+    return {**source_files, name: _join_lines(change(_lines(source_files[name])))}
 
 
-def _first_measured_line(linhas: list[bytes]) -> int:
-    return next(i for i, l in enumerate(linhas[9:], 9) if all(l.split(b";")[c] for c in (TEMPERATURE_FIELD, WIND_FIELD)))
+def _first_measured_line(rows: list[bytes]) -> int:
+    return next(i for i, l in enumerate(rows[9:], 9) if all(l.split(b";")[c] for c in (TEMPERATURE_FIELD, WIND_FIELD)))
 
 
-def new_column(arquivos: dict) -> dict:
-    return _on_first_file(arquivos, lambda ls: ls[:8] + [ls[8] + b"INSOLACAO (H);"] + [l + b"1;" for l in ls[9:]])
+def new_column(source_files: dict) -> dict:
+    return _on_first_file(source_files, lambda ls: ls[:8] + [ls[8] + b"INSOLACAO (H);"] + [l + b"1;" for l in ls[9:]])
 
 
-def duplicated_line(arquivos: dict) -> dict:
-    def mudar(ls):
+def duplicated_line(source_files: dict) -> dict:
+    def change(ls):
         i = _first_measured_line(ls)
         return ls[:i + 1] + ls[i:]
-    return _on_first_file(arquivos, mudar)
+    return _on_first_file(source_files, change)
 
 
-def changed_altitude(arquivos: dict) -> dict:
-    def mudar(ls):
+def changed_altitude(source_files: dict) -> dict:
+    def change(ls):
         return [b"ALTITUDE:;9999" if l.startswith(b"ALTITUDE") else l for l in ls]
-    return _on_first_file(arquivos, mudar)
+    return _on_first_file(source_files, change)
 
 
-def swapped_unit(arquivos: dict) -> dict:
+def swapped_unit(source_files: dict) -> dict:
     """Wind in km/h with the header still saying m/s, in every file."""
-    def converter(linha: bytes) -> bytes:
-        campos = linha.split(b";")
-        if campos[WIND_FIELD] not in (b"", b"-9999"):
-            campos[WIND_FIELD] = f"{float(campos[WIND_FIELD].replace(b',', b'.')) * 3.6:.1f}".replace(".", ",").encode()
-        return b";".join(campos)
-    return {name: _join_lines(_linhas(c)[:9] + [converter(l) for l in _linhas(c)[9:]]) for name, c in arquivos.items()}
+    def convert(row: bytes) -> bytes:
+        fields = row.split(b";")
+        if fields[WIND_FIELD] not in (b"", b"-9999"):
+            fields[WIND_FIELD] = f"{float(fields[WIND_FIELD].replace(b',', b'.')) * 3.6:.1f}".replace(".", ",").encode()
+        return b";".join(fields)
+    return {name: _join_lines(_lines(c)[:9] + [convert(l) for l in _lines(c)[9:]]) for name, c in source_files.items()}
 
 
-def new_date_format(arquivos: dict) -> dict:
-    def inverter(linha: bytes) -> bytes:
-        data, resto = linha.split(b";", 1)
-        return b"/".join(reversed(data.replace(b"-", b"/").split(b"/"))) + b";" + resto
-    return _on_first_file(arquivos, lambda ls: ls[:9] + [inverter(l) for l in ls[9:]])
+def new_date_format(source_files: dict) -> dict:
+    def invert(row: bytes) -> bytes:
+        date_part, rest = row.split(b";", 1)
+        return b"/".join(reversed(date_part.replace(b"-", b"/").split(b"/"))) + b";" + rest
+    return _on_first_file(source_files, lambda ls: ls[:9] + [invert(l) for l in ls[9:]])
 
 
-def truncated_file(arquivos: dict) -> dict:
-    name = sorted(arquivos)[0]
-    return {**arquivos, name: arquivos[name][:len(arquivos[name]) * 6 // 10]}
+def truncated_file(source_files: dict) -> dict:
+    name = sorted(source_files)[0]
+    return {**source_files, name: source_files[name][:len(source_files[name]) * 6 // 10]}
 
 
-def station_under_another_name(arquivos: dict) -> dict:
-    name = sorted(arquivos)[0]
+def station_under_another_name(source_files: dict) -> dict:
+    name = sorted(source_files)[0]
     station_code = name.split("_")[3]
-    return {**arquivos, name.replace(station_code, "A999"): arquivos[name]}
+    return {**source_files, name.replace(station_code, "A999"): source_files[name]}
 
 
-def out_of_range_value(arquivos: dict) -> dict:
-    def mudar(ls):
+def out_of_range_value(source_files: dict) -> dict:
+    def change(ls):
         i = _first_measured_line(ls)
-        campos = ls[i].split(b";")
-        campos[TEMPERATURE_FIELD] = b"999"
-        return ls[:i] + [b";".join(campos)] + ls[i + 1:]
-    return _on_first_file(arquivos, mudar)
+        fields = ls[i].split(b";")
+        fields[TEMPERATURE_FIELD] = b"999"
+        return ls[:i] + [b";".join(fields)] + ls[i + 1:]
+    return _on_first_file(source_files, change)
 
 
 # The ones that block the year come first; the last one is the only one that removes a row from gold.

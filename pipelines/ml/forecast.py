@@ -10,54 +10,54 @@ from sklearn.ensemble import HistGradientBoostingRegressor
 
 from core.forecast import mean_error
 
-ATRIBUTOS = "workspace.gold.forecast_features"
-ANOS_DE_TREINO = (2022, 2023)
-ANO_DE_TESTE = 2024
-LINHAS_DE_TREINO = 1_000_000
-SEMENTE = 42
-SEM_CLIMA = ["hora", "mes", "geracao_24h", "geracao_48h", "geracao_168h", "media_7_dias", "limite_24h"]
-CLIMA = {"EOLIELÉTRICA": "vento_24h", "FOTOVOLTAICA": "radiacao_24h"}
-COLUNAS = ["alvo", "unidade", *SEM_CLIMA]
+FEATURES = "workspace.gold.forecast_features"
+TRAIN_YEARS = (2022, 2023)
+TEST_YEAR = 2024
+TRAIN_ROWS = 1_000_000
+SEED = 42
+NO_WEATHER = ["hour", "month", "generation_24h", "generation_48h", "generation_168h", "mean_7_days", "limit_24h"]
+WEATHER = {"EOLIELÉTRICA": "wind_24h", "FOTOVOLTAICA": "radiation_24h"}
+COLUMNS = ["target", "unit", *NO_WEATHER]
 
 spark = SparkSession.builder.getOrCreate()
 
 
-def do_tipo(tipo: str):
-    return spark.table(ATRIBUTOS).filter((F.col("tipo") == tipo) & F.col("geracao_24h").isNotNull())
+def of_type(plant_type: str):
+    return spark.table(FEATURES).filter((F.col("plant_type") == plant_type) & F.col("generation_24h").isNotNull())
 
 
-def treino(tipo: str):
+def training(plant_type: str):
     # An hour with curtailment is left out; an hour where curtailment is unknown stays, as there is no way to tell.
-    quadro = do_tipo(tipo).filter(F.col("year").isin(*ANOS_DE_TREINO) & (F.coalesce("limite_no_alvo", F.lit(0)) == 0))
-    total = quadro.count()
-    if total > LINHAS_DE_TREINO:
-        quadro = quadro.sample(fraction=LINHAS_DE_TREINO / total, seed=SEMENTE)
-    return quadro.select(*COLUNAS, CLIMA[tipo]).toPandas()
+    frame = of_type(plant_type).filter(F.col("year").isin(*TRAIN_YEARS) & (F.coalesce("limit_at_target", F.lit(0)) == 0))
+    total = frame.count()
+    if total > TRAIN_ROWS:
+        frame = frame.sample(fraction=TRAIN_ROWS / total, seed=SEED)
+    return frame.select(*COLUMNS, WEATHER[plant_type]).toPandas()
 
 
-def teste(tipo: str):
+def test_set(plant_type: str):
     # Only hours known to be free of curtailment enter the test.
-    return (do_tipo(tipo).filter((F.col("year") == ANO_DE_TESTE) & (F.col("limite_no_alvo") == 0))
-            .select(*COLUNAS, CLIMA[tipo]).toPandas())
+    return (of_type(plant_type).filter((F.col("year") == TEST_YEAR) & (F.col("limit_at_target") == 0))
+            .select(*COLUMNS, WEATHER[plant_type]).toPandas())
 
 
-def avaliar(tipo: str):
-    passado, futuro = treino(tipo), teste(tipo)
-    variantes = {"modelo": [*SEM_CLIMA, CLIMA[tipo]], "modelo_sem_clima": SEM_CLIMA}
-    for name, atributos in variantes.items():
-        modelo = HistGradientBoostingRegressor(loss="absolute_error", max_iter=200, random_state=SEMENTE)
-        modelo.fit(passado[atributos].astype(float), passado.alvo)
-        futuro[name] = modelo.predict(futuro[atributos].astype(float)).clip(min=0)
-    futuro = futuro.rename(columns={"geracao_24h": "mesma_hora_de_ontem"})
-    print(f"\n{tipo}: training with {len(passado)} hours, test with {futuro.unidade.nunique()} plants or groups")
-    resultado = mean_error(futuro, ["mesma_hora_de_ontem", "media_7_dias", *variantes])
-    print(resultado.to_string(index=False))
-    return resultado
+def evaluate(plant_type: str):
+    past, future = training(plant_type), test_set(plant_type)
+    variants = {"model": [*NO_WEATHER, WEATHER[plant_type]], "model_without_weather": NO_WEATHER}
+    for name, features in variants.items():
+        model = HistGradientBoostingRegressor(loss="absolute_error", max_iter=200, random_state=SEED)
+        model.fit(past[features].astype(float), past.target)
+        future[name] = model.predict(future[features].astype(float)).clip(min=0)
+    future = future.rename(columns={"generation_24h": "same_hour_yesterday"})
+    print(f"\n{plant_type}: training with {len(past)} hours, test with {future.unit.nunique()} plants or groups")
+    result = mean_error(future, ["same_hour_yesterday", "mean_7_days", *variants])
+    print(result.to_string(index=False))
+    return result
 
 
 def main() -> None:
-    for tipo in CLIMA:
-        avaliar(tipo)
+    for plant_type in WEATHER:
+        evaluate(plant_type)
 
 
 if __name__ == "__main__":

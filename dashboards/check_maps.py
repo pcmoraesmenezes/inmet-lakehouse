@@ -10,18 +10,18 @@ sys.path.insert(0, str(ROOT))
 
 from pyspark.sql import SparkSession
 
-from benchmarks.queries import ORIGENS
-from dashboards.map_queries import MAPAS, resumo_do_mapa, sql_por_estacao
-from benchmarks.measure import medir_consulta
+from benchmarks.queries import ORIGINS
+from dashboards.map_queries import MAPS, map_fingerprint, sql_por_estacao
+from benchmarks.measure import measure_query
 
-ANO = 2024
+YEAR = 2024
 
 spark = SparkSession.builder.getOrCreate()
-spark.conf.set("spark.sql.session.timeZone", "UTC")
-for mapa in MAPAS:
-    sql = sql_por_estacao(mapa, "lakehouse", ORIGENS["lakehouse"], ANO)
-    print(f"map {mapa.arquivo} {resumo_do_mapa([tuple(r) for r in spark.sql(sql).collect()])}")
-    medida = medir_consulta(lambda: len(spark.sql(sql).collect()))
-    print(f"time {mapa.arquivo} p95 {medida['p95_s']} s, {'over 10 s' if medida['passa_de_10s'] else 'within 10 s'}")
-    print(f"-- {mapa.pergunta}\nSELECT name AS estacao, state, latitude, longitude, ROUND(valor, 2) AS valor "
-          f"FROM ({sql}) t WHERE valor >= {mapa.suspeito_abaixo_de}\n")
+spark.check_result.set("spark.sql.session.timeZone", "UTC")
+for map_spec in MAPS:
+    sql = sql_por_estacao(map_spec, "lakehouse", ORIGINS["lakehouse"], YEAR)
+    print(f"map {map_spec.source_file} {map_fingerprint([tuple(r) for r in spark.sql(sql).collect()])}")
+    measure = measure_query(lambda: len(spark.sql(sql).collect()))
+    print(f"time {map_spec.source_file} p95 {measure['p95_s']} s, {'over 10 s' if measure['over_10s'] else 'within 10 s'}")
+    print(f"-- {map_spec.question}\nSELECT name AS station, state, latitude, longitude, ROUND(value, 2) AS value "
+          f"FROM ({sql}) t WHERE value >= {map_spec.suspect_below}\n")

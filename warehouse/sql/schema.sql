@@ -1,6 +1,6 @@
 CREATE SCHEMA dw;
 
-CREATE TABLE dw.estacao (
+CREATE TABLE dw.station (
     station_code            text PRIMARY KEY,
     name           text NOT NULL,
     state             char(2) NOT NULL,
@@ -11,8 +11,8 @@ CREATE TABLE dw.estacao (
     founded_on  date
 );
 
-CREATE TABLE dw.medicao (
-    station_code                 text NOT NULL REFERENCES dw.estacao (station_code),
+CREATE TABLE dw.measurement (
+    station_code                 text NOT NULL REFERENCES dw.station (station_code),
     observed_at_utc       timestamp NOT NULL,
     precip_mm           real,
     pressure_mb          real,
@@ -34,13 +34,13 @@ CREATE TABLE dw.medicao (
     PRIMARY KEY (station_code, observed_at_utc)
 );
 
-CREATE TABLE dw.carga (
+CREATE TABLE dw.load (
     id       bigserial PRIMARY KEY,
     year      smallint NOT NULL,
-    arquivo  text NOT NULL,
-    linhas   integer,
-    inicio   timestamptz NOT NULL DEFAULT now(),
-    fim      timestamptz,
-    status   text NOT NULL DEFAULT 'rodando' CHECK (status IN ('rodando', 'ok', 'erro')),
-    erro     text
+    source_file  text NOT NULL,
+    row_count   integer,
+    started_at   timestamptz NOT NULL DEFAULT now(),
+    finished_at      timestamptz,
+    status   text NOT NULL DEFAULT 'running' CHECK (status IN ('running', 'ok', 'error')),
+    error_message     text
 );

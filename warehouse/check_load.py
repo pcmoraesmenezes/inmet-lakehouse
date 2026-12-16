@@ -5,7 +5,7 @@ import sys
 
 import psycopg
 
-from warehouse.connection import abrir
+from warehouse.connection import open_connection
 from core.source_files import read_raw, list_files
 from core.transform import MEASURE_COLUMNS
 
@@ -13,44 +13,44 @@ SUM_TOLERANCE = 1e-6
 
 
 def from_csv(year: int) -> tuple[int, int, list[int], list[float]]:
-    arquivos = list_files(year)
-    linhas, contagem, soma = 0, [0] * len(MEASURE_COLUMNS), [0.0] * len(MEASURE_COLUMNS)
-    for caminho in arquivos:
-        _, dados = read_raw(caminho)
-        linhas += len(dados)
-        for l in dados:
+    source_files = list_files(year)
+    rows, counts, value_sum = 0, [0] * len(MEASURE_COLUMNS), [0.0] * len(MEASURE_COLUMNS)
+    for path in source_files:
+        _, data_rows = read_raw(path)
+        rows += len(data_rows)
+        for l in data_rows:
             for i, v in enumerate(l[2:2 + len(MEASURE_COLUMNS)]):
                 if v not in ("", "-9999"):
-                    contagem[i] += 1
-                    soma[i] += float(v.replace(",", "."))
-    return linhas, len(arquivos), contagem, soma
+                    counts[i] += 1
+                    value_sum[i] += float(v.replace(",", "."))
+    return rows, len(source_files), counts, value_sum
 
 
 def from_database(cur: psycopg.Cursor, year: int) -> tuple[int, int, list[int], list[float]]:
-    agregados = ", ".join(f"count({c}), coalesce(sum({c}::double precision), 0)" for c in MEASURE_COLUMNS)
+    aggregates = ", ".join(f"count({c}), coalesce(sum({c}::double precision), 0)" for c in MEASURE_COLUMNS)
     cur.execute(
-        f"SELECT count(*), count(DISTINCT station_code), {agregados} FROM dw.medicao "
+        f"SELECT count(*), count(DISTINCT station_code), {aggregates} FROM dw.measurement "
         "WHERE EXTRACT(year FROM observed_at_utc) = %s", (year,))
-    linha = cur.fetchone()
-    return linha[0], linha[1], list(linha[2::2]), list(linha[3::2])
+    row = cur.fetchone()
+    return row[0], row[1], list(row[2::2]), list(row[3::2])
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("anos", type=int, nargs="+")
-    anos = parser.parse_args().anos
-    falhou = False
-    with abrir() as dw, dw.cursor() as cur:
-        for year in anos:
-            csv_linhas, csv_est, csv_cont, csv_soma = from_csv(year)
-            db_linhas, db_est, db_cont, db_soma = from_database(cur, year)
-            dif = max((abs(a - b) / max(abs(a), 1e-9) for a, b in zip(csv_soma, db_soma)), default=0)
-            ok = (csv_linhas, csv_est, csv_cont) == (db_linhas, db_est, db_cont) and dif < SUM_TOLERANCE
-            falhou |= not ok
-            print(f"{year}: {'OK' if ok else 'DIFFERENT'} rows {db_linhas}/{csv_linhas}, stations {db_est}/{csv_est}, "
-                  f"counts per column {'equal' if csv_cont == db_cont else 'DIFFERENT'}, "
-                  f"largest relative difference of the sums {dif:.1e}")
-    sys.exit(1 if falhou else 0)
+    parser.add_argument("years", type=int, nargs="+")
+    years = parser.parse_args().years
+    failed = False
+    with open_connection() as dw, dw.cursor() as cur:
+        for year in years:
+            csv_rows, csv_stations, csv_counts, csv_sums = from_csv(year)
+            db_rows, db_stations, db_counts, db_sums = from_database(cur, year)
+            difference = max((abs(a - b) / max(abs(a), 1e-9) for a, b in zip(csv_sums, db_sums)), default=0)
+            ok = (csv_rows, csv_stations, csv_counts) == (db_rows, db_stations, db_counts) and difference < SUM_TOLERANCE
+            failed |= not ok
+            print(f"{year}: {'OK' if ok else 'DIFFERENT'} rows {db_rows}/{csv_rows}, stations {db_stations}/{csv_stations}, "
+                  f"counts per column {'equal' if csv_counts == db_counts else 'DIFFERENT'}, "
+                  f"largest relative difference of the sums {difference:.1e}")
+    sys.exit(1 if failed else 0)
 
 
 if __name__ == "__main__":

@@ -3,33 +3,33 @@ import sys
 import time
 from datetime import datetime
 
-from warehouse.connection import abrir
+from warehouse.connection import open_connection
 from core.source_files import MG_CSV_DIR
 from warehouse.run import load_year
 
 
 def next_year(ctl) -> int | None:
-    anos = sorted(int(p.name) for p in MG_CSV_DIR.iterdir() if p.is_dir())
-    concluidos = {a for (a,) in ctl.execute("SELECT year FROM dw.entrega WHERE concluida_em IS NOT NULL")}
-    return next((a for a in anos if a not in concluidos), None)
+    years = sorted(int(p.name) for p in MG_CSV_DIR.iterdir() if p.is_dir())
+    completed = {a for (a,) in ctl.execute("SELECT year FROM dw.delivery WHERE completed_at IS NOT NULL")}
+    return next((a for a in years if a not in completed), None)
 
 
 def main() -> int:
-    agora = datetime.now().astimezone().isoformat(timespec="seconds")
-    with abrir() as dw, abrir(autocommit=True) as ctl:
+    now = datetime.now().astimezone().isoformat(timespec="seconds")
+    with open_connection() as dw, open_connection(autocommit=True) as ctl:
         year = next_year(ctl)
         if year is None:
-            print(f"{agora} nada a entregar")
+            print(f"{now} nada a deliver")
             return 0
-        ctl.execute("INSERT INTO dw.entrega (year) VALUES (%s) ON CONFLICT (year) DO NOTHING", (year,))
-        inicio = time.perf_counter()
+        ctl.execute("INSERT INTO dw.delivery (year) VALUES (%s) ON CONFLICT (year) DO NOTHING", (year,))
+        start = time.perf_counter()
         try:
-            arquivos, total = load_year(dw, ctl, year)
-        except Exception as erro:
-            print(f"{agora} delivery of {year} failed, will retry on the next tick: {type(erro).__name__}: {erro}")
+            source_files, total = load_year(dw, ctl, year)
+        except Exception as error:
+            print(f"{now} delivery of {year} failed, will retry on the next tick: {type(error).__name__}: {error}")
             return 1
-        ctl.execute("UPDATE dw.entrega SET concluida_em = now() WHERE year = %s", (year,))
-        print(f"{agora} delivery of {year} done: {arquivos} files, {total} rows, {time.perf_counter() - inicio:.1f}s")
+        ctl.execute("UPDATE dw.delivery SET completed_at = now() WHERE year = %s", (year,))
+        print(f"{now} delivery of {year} done: {source_files} files, {total} rows, {time.perf_counter() - start:.1f}s")
     return 0
 
 

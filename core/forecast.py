@@ -2,10 +2,10 @@
 import pandas as pd
 
 
-def mean_error(quadro: pd.DataFrame, previsoes: list[str]) -> pd.DataFrame:
+def mean_error(frame: pd.DataFrame, forecasts: list[str]) -> pd.DataFrame:
     """Mean absolute error in MW and the share that the summed error is of the summed generation."""
-    comuns = quadro.dropna(subset=["alvo", *previsoes])
-    erros = {name: (comuns[name] - comuns.alvo).abs() for name in previsoes}
-    return pd.DataFrame([{"previsao": name, "erro_mw": round(erro.mean(), 2),
-                          "erro_sobre_o_gerado_pct": round(100 * erro.sum() / comuns.alvo.sum(), 1),
-                          "horas": len(comuns)} for name, erro in erros.items()])
+    common = frame.dropna(subset=["target", *forecasts])
+    error_list = {name: (common[name] - common.target).abs() for name in forecasts}
+    return pd.DataFrame([{"previsao": name, "error_mw": round(error.mean(), 2),
+                          "error_over_generated_pct": round(100 * error.sum() / common.target.sum(), 1),
+                          "hours": len(common)} for name, error in error_list.items()])

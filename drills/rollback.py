@@ -11,57 +11,57 @@ sys.path.insert(0, str(ROOT))
 
 from pyspark.sql import SparkSession, functions as F
 
-from benchmarks.queries import ORIGENS
-from core.fingerprint import SUMS, resumo
-from core.monthly_report import impressao, build_csv, month_sql
+from benchmarks.queries import ORIGINS
+from core.fingerprint import SUMS, summary
+from core.monthly_report import fingerprint_of, build_csv, month_sql
 
-ANO = 2024
-LIMITE_S = 300
-FATO = "workspace.gold.fact_measurement_hourly"
-DIM_ESTACAO = "workspace.gold.dim_station"
+YEAR = 2024
+LIMIT_S = 300
+FACT = "workspace.gold.fact_measurement_hourly"
+DIM_STATION = "workspace.gold.dim_station"
 
 spark = SparkSession.builder.getOrCreate()
-spark.conf.set("spark.sql.session.timeZone", "UTC")
+spark.check_result.set("spark.sql.session.timeZone", "UTC")
 
 
-def tabela_inteira() -> dict[int, str]:
-    registros = spark.sql(f"SELECT d.station_code, f.year, count(*), {SUMS['lakehouse']} FROM {FATO} f "
-                          f"JOIN {DIM_ESTACAO} d USING (station_sk) GROUP BY d.station_code, f.year").collect()
-    return resumo([tuple(r) for r in registros])
+def whole_table() -> dict[int, str]:
+    records = spark.sql(f"SELECT d.station_code, f.year, count(*), {SUMS['lakehouse']} FROM {FACT} f "
+                          f"JOIN {DIM_STATION} d USING (station_sk) GROUP BY d.station_code, f.year").collect()
+    return summary([tuple(r) for r in records])
 
 
-def relatorio() -> list[str]:
-    return [impressao(build_csv([tuple(r) for r in spark.sql(
-        month_sql("lakehouse", ORIGENS["lakehouse"], ANO, mes)).collect()])) for mes in range(1, 13)]
+def report() -> list[str]:
+    return [fingerprint_of(build_csv([tuple(r) for r in spark.sql(
+        month_sql("lakehouse", ORIGINS["lakehouse"], YEAR, month)).collect()])) for month in range(1, 13)]
 
 
-def republicar_com_erro() -> None:
-    errado = spark.table(FATO).filter(F.col("year") == ANO).withColumn("wind_speed_ms", F.col("wind_speed_ms") * 3.6)
-    errado.write.format("delta").mode("overwrite").option("replaceWhere", f"year = {ANO}").saveAsTable(FATO)
+def republish_with_error() -> None:
+    wrong = spark.table(FACT).filter(F.col("year") == YEAR).withColumn("wind_speed_ms", F.col("wind_speed_ms") * 3.6)
+    wrong.write.format("delta").mode("overwrite").option("replaceWhere", f"year = {YEAR}").saveAsTable(FACT)
 
 
 def main() -> None:
-    tabela_antes, relatorio_antes = tabela_inteira(), relatorio()
-    versao = spark.sql(f"DESCRIBE HISTORY {FATO} LIMIT 1").first()["version"]
-    voltar = f"RESTORE TABLE {FATO} TO VERSION AS OF {versao}"
-    print(f"version before: {versao} | to undo by hand: {voltar}")
+    table_before, report_before = whole_table(), report()
+    version = spark.sql(f"DESCRIBE HISTORY {FACT} LIMIT 1").first()["version"]
+    undo = f"RESTORE TABLE {FACT} TO VERSION AS OF {version}"
+    print(f"version before: {version} | to undo by hand: {undo}")
     try:
-        republicar_com_erro()
-        mudaram = sum(a != d for a, d in zip(relatorio_antes, relatorio()))
-        print(f"republished with error: {mudaram} of 12 reports changed")
+        republish_with_error()
+        changed_count = sum(a != d for a, d in zip(report_before, report()))
+        print(f"republished with error: {changed_count} of 12 reports changed")
     finally:
-        inicio = time.perf_counter()
-        spark.sql(voltar)
-        restaurar_s = time.perf_counter() - inicio
-        print(f"restored to version {versao} in {restaurar_s:.1f} s")
+        start = time.perf_counter()
+        spark.sql(undo)
+        restaurar_s = time.perf_counter() - start
+        print(f"restored to version {version} in {restaurar_s:.1f} s")
 
-    tabela_igual, relatorio_igual = tabela_inteira() == tabela_antes, relatorio() == relatorio_antes
-    total_s = time.perf_counter() - inicio
-    aprovado = mudaram == 12 and tabela_igual and relatorio_igual and total_s < LIMITE_S
-    print(f"rollback restaurar {restaurar_s:.1f} s | restaurar e conferir {total_s:.1f} s")
-    print(f"table rollback {'EQUAL' if tabela_igual else 'DIFFERENT'} ({len(tabela_antes)} years) | "
-          f"reports {'EQUAL' if relatorio_igual else 'DIFFERENT'} | {'PASSED' if aprovado else 'FAILED'}")
-    if not aprovado:
+    table_equal, report_equal = whole_table() == table_before, report() == report_before
+    total_seconds = time.perf_counter() - start
+    approved = changed_count == 12 and table_equal and report_equal and total_seconds < LIMIT_S
+    print(f"rollback restaurar {restaurar_s:.1f} s | restaurar e check {total_seconds:.1f} s")
+    print(f"table rollback {'EQUAL' if table_equal else 'DIFFERENT'} ({len(table_before)} years) | "
+          f"reports {'EQUAL' if report_equal else 'DIFFERENT'} | {'PASSED' if approved else 'FAILED'}")
+    if not approved:
         raise SystemExit("the rollback drill failed")
 
 

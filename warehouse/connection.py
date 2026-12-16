@@ -4,7 +4,7 @@ import os
 import psycopg
 
 
-def parametros() -> dict:
+def connection_parameters() -> dict:
     return dict(
         host=os.environ.get("PG_HOST", "127.0.0.1"),
         port=int(os.environ.get("PG_PORT", "5440")),
@@ -14,5 +14,5 @@ def parametros() -> dict:
     )
 
 
-def abrir(autocommit: bool = False) -> psycopg.Connection:
-    return psycopg.connect(**parametros(), autocommit=autocommit)
+def open_connection(autocommit: bool = False) -> psycopg.Connection:
+    return psycopg.connect(**connection_parameters(), autocommit=autocommit)

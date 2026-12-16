@@ -13,51 +13,51 @@ from core import dimension
 from core.source_files import read_from_zip
 from core.transform import MEASURE_COLUMNS, decimal
 
-SAIDA = Path(__file__).resolve().parent / "expected_gold_br.json"
-LIMITE_RADIACAO_KJM2 = 5000
-RADIACAO = MEASURE_COLUMNS.index("radiation_kj_m2")
+OUTPUT = Path(__file__).resolve().parent / "expected_gold_br.json"
+RADIATION_LIMIT_KJ_M2 = 5000
+RADIATION = MEASURE_COLUMNS.index("radiation_kj_m2")
 YEARS = range(2016, 2026)
 
 
-def tem_medida(linha: list[str]) -> bool:
-    for i, texto in enumerate(linha[2:2 + len(MEASURE_COLUMNS)]):
-        if texto in ("", "-9999"):
+def has_measure(row: list[str]) -> bool:
+    for i, text in enumerate(row[2:2 + len(MEASURE_COLUMNS)]):
+        if text in ("", "-9999"):
             continue
         try:
-            valor = float(texto.replace(",", "."))
+            value = float(text.replace(",", "."))
         except ValueError:
             continue
-        if i == RADIACAO and valor > LIMITE_RADIACAO_KJM2:
+        if i == RADIATION and value > RADIATION_LIMIT_KJ_M2:
             continue
         return True
     return False
 
 
 def main() -> None:
-    contornos = geo.load_outlines()
-    estacoes, por_ano = [], {}
+    outlines = geo.load_outlines()
+    stations, by_year = [], {}
     for year in YEARS:
-        prata = fato = fato_mg = 0
-        for _, (metadados, dados) in read_from_zip(year):
-            region, state, name, station_code, lat, lon, alt, _ = metadados
+        silver = fact = mg_fact = 0
+        for _, (metadata, data_rows) in read_from_zip(year):
+            region, state, name, station_code, lat, lon, alt, _ = metadata
             lat, lon = decimal(lat), decimal(lon)
-            in_state = lat is not None and lon is not None and state in contornos and geo.is_in_state(lon, lat, contornos[state])
-            linhas = sum(1 for l in dados if tem_medida(l))
-            prata += linhas
+            in_state = lat is not None and lon is not None and state in outlines and geo.is_in_state(lon, lat, outlines[state])
+            rows = sum(1 for l in data_rows if has_measure(l))
+            silver += rows
             if in_state:
-                fato += linhas
-                fato_mg += linhas if state == "MG" else 0
-                estacoes.append(dict(station_code=station_code, year=year, name=name, state=state, region=region, lat=lat, lon=lon,
+                fact += rows
+                mg_fact += rows if state == "MG" else 0
+                stations.append(dict(station_code=station_code, year=year, name=name, state=state, region=region, lat=lat, lon=lon,
                                      alt=decimal(alt), founded_on=None))
-        por_ano[year] = {"prata": prata, "fato": fato, "fato_mg": fato_mg}
-        print(f"{year}: silver {prata}, fact {fato}, MG fact {fato_mg}", flush=True)
-    dim = dimension.build_versions(pd.DataFrame(estacoes))
-    resumo = {"linhas": len(dim), "estacoes": int(dim.station_code.nunique()), "linhas_mg": int((dim.state == "MG").sum()),
-              "estacoes_com_mais_de_uma_versao": int((dim.groupby("station_code").size() > 1).sum())}
-    SAIDA.write_text(json.dumps({"por_ano": por_ano, "dimensao": resumo}, indent=1) + "\n", encoding="utf-8")
-    print(f"total: prata {sum(v['prata'] for v in por_ano.values())}, fato {sum(v['fato'] for v in por_ano.values())}, "
-          f"MG fact {sum(v['fato_mg'] for v in por_ano.values())}")
-    print(f"dimension: {resumo}")
+        by_year[year] = {"silver": silver, "fact": fact, "mg_fact": mg_fact}
+        print(f"{year}: silver {silver}, fact {fact}, MG fact {mg_fact}", flush=True)
+    dim = dimension.build_versions(pd.DataFrame(stations))
+    summary = {"rows": len(dim), "stations": int(dim.station_code.nunique()), "mg_rows": int((dim.state == "MG").sum()),
+              "stations_with_more_than_one_version": int((dim.groupby("station_code").size() > 1).sum())}
+    OUTPUT.write_text(json.dumps({"by_year": by_year, "dimension_table": summary}, indent=1) + "\n", encoding="utf-8")
+    print(f"total: silver {sum(v['silver'] for v in by_year.values())}, fact {sum(v['fact'] for v in by_year.values())}, "
+          f"MG fact {sum(v['mg_fact'] for v in by_year.values())}")
+    print(f"dimension: {summary}")
 
 
 if __name__ == "__main__":

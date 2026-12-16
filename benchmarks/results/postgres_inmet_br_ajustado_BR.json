@@ -1,16 +1,16 @@
 {
- "motor": "postgres",
- "banco": "inmet_br_ajustado",
- "escopo": "BR",
+ "engine": "postgres",
+ "database": "inmet_br_ajustado",
+ "scope": "BR",
  "year": 2024,
- "tamanho": "6797 MB",
+ "size_of": "6797 MB",
  "shared_buffers": "128MB",
- "ram_disponivel_mb": 7172,
+ "available_ram_mb": 7172,
  "consultas": {
   "Q1": {
-   "linhas": 20,
+   "rows": 20,
    "execucoes": 10,
-   "tempos_s": [
+   "times_s": [
     0.683,
     0.636,
     0.674,
@@ -22,15 +22,15 @@
     0.65,
     0.636
    ],
-   "estourou_timeout": false,
+   "timed_out": false,
    "p50_s": 0.653,
    "p95_s": 0.683,
-   "passa_de_10s": false
+   "over_10s": false
   },
   "Q2": {
-   "linhas": 6780,
+   "rows": 6780,
    "execucoes": 10,
-   "tempos_s": [
+   "times_s": [
     1.057,
     1.135,
     1.106,
@@ -42,15 +42,15 @@
     1.102,
     1.115
    ],
-   "estourou_timeout": false,
+   "timed_out": false,
    "p50_s": 1.099,
    "p95_s": 1.135,
-   "passa_de_10s": false
+   "over_10s": false
   },
   "Q3": {
-   "linhas": 16950,
+   "rows": 16950,
    "execucoes": 10,
-   "tempos_s": [
+   "times_s": [
     0.252,
     0.246,
     0.25,
@@ -62,15 +62,15 @@
     0.262,
     0.262
    ],
-   "estourou_timeout": false,
+   "timed_out": false,
    "p50_s": 0.251,
    "p95_s": 0.288,
-   "passa_de_10s": false
+   "over_10s": false
   },
   "Q4": {
-   "linhas": 720,
+   "rows": 720,
    "execucoes": 10,
-   "tempos_s": [
+   "times_s": [
     0.003,
     0.002,
     0.001,
@@ -82,15 +82,15 @@
     0.001,
     0.001
    ],
-   "estourou_timeout": false,
+   "timed_out": false,
    "p50_s": 0.001,
    "p95_s": 0.003,
-   "passa_de_10s": false
+   "over_10s": false
   },
   "Q5": {
-   "linhas": 27,
+   "rows": 27,
    "execucoes": 10,
-   "tempos_s": [
+   "times_s": [
     0.35,
     0.357,
     0.357,
@@ -102,15 +102,15 @@
     0.35,
     0.354
    ],
-   "estourou_timeout": false,
+   "timed_out": false,
    "p50_s": 0.35,
    "p95_s": 0.357,
-   "passa_de_10s": false
+   "over_10s": false
   },
   "Q6": {
-   "linhas": 6780,
+   "rows": 6780,
    "execucoes": 10,
-   "tempos_s": [
+   "times_s": [
     0.949,
     0.954,
     1.089,
@@ -122,15 +122,15 @@
     0.935,
     0.94
    ],
-   "estourou_timeout": false,
+   "timed_out": false,
    "p50_s": 0.995,
    "p95_s": 1.089,
-   "passa_de_10s": false
+   "over_10s": false
   },
   "Q7": {
-   "linhas": 206790,
+   "rows": 206790,
    "execucoes": 10,
-   "tempos_s": [
+   "times_s": [
     1.908,
     2.247,
     1.907,
@@ -142,15 +142,15 @@
     2.0,
     2.008
    ],
-   "estourou_timeout": false,
+   "timed_out": false,
    "p50_s": 2.004,
    "p95_s": 2.247,
-   "passa_de_10s": false
+   "over_10s": false
   },
   "Q8": {
-   "linhas": 67977,
+   "rows": 67977,
    "execucoes": 10,
-   "tempos_s": [
+   "times_s": [
     13.554,
     13.565,
     13.27,
@@ -162,10 +162,10 @@
     13.614,
     13.603
    ],
-   "estourou_timeout": false,
+   "timed_out": false,
    "p50_s": 13.52,
    "p95_s": 13.674,
-   "passa_de_10s": true
+   "over_10s": true
   }
  }
 }

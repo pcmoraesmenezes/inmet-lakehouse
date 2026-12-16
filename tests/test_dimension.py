@@ -10,28 +10,28 @@ from core.dimension import station_key, build_versions
 A502 = [(2016, -21.2289, 1155.0), (2017, -21.2286, 1160.0), (2019, -21.2289, 1168.76), (2021, -21.2269, 1168.76)]
 
 
-def estacoes(linhas):
+def stations(rows):
     return pd.DataFrame([dict(station_code="A502", name="BARBACENA", state="MG", region="SE", lat=lat, lon=-43.7669, alt=alt,
-                              founded_on=date(2002, 12, 5), year=year) for year, lat, alt in linhas])
+                              founded_on=date(2002, 12, 5), year=year) for year, lat, alt in rows])
 
 
 def test_versao_nova_so_quando_posicao_ou_altitude_passam_do_limite():
-    dimensao = build_versions(estacoes(A502))
-    assert list(zip(dimensao.first_year, dimensao.last_year)) == [(2016, 2019), (2021, 2021)]
-    assert list(dimensao.station_sk) == [15022016, 15022021]
-    assert list(dimensao.atual) == [False, True]
+    dimension_table = build_versions(stations(A502))
+    assert list(zip(dimension_table.first_year, dimension_table.last_year)) == [(2016, 2019), (2021, 2021)]
+    assert list(dimension_table.station_sk) == [15022016, 15022021]
+    assert list(dimension_table.is_current) == [False, True]
 
 
 def test_versao_nova_no_fim_nao_renumera_as_antigas():
-    antes = build_versions(estacoes(A502))
-    depois = build_versions(estacoes(A502 + [(2026, -21.2269, 1230.0)]))
-    assert list(depois.station_sk[:2]) == list(antes.station_sk)
-    assert len(depois) == 3
+    before = build_versions(stations(A502))
+    after = build_versions(stations(A502 + [(2026, -21.2269, 1230.0)]))
+    assert list(after.station_sk[:2]) == list(before.station_sk)
+    assert len(after) == 3
 
 
 def test_altitude_ilegivel_nao_abre_versao():
-    dimensao = build_versions(estacoes([(2016, -21.2289, 1155.0), (2017, -21.2289, float("nan"))]))
-    assert len(dimensao) == 1
+    dimension_table = build_versions(stations([(2016, -21.2289, 1155.0), (2017, -21.2289, float("nan"))]))
+    assert len(dimension_table) == 1
 
 
 def test_chave_recusa_codigo_fora_do_padrao():

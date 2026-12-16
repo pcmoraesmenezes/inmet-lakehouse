@@ -8,46 +8,46 @@ from pathlib import Path
 
 import psycopg
 
-from benchmarks.queries import ler_suite, montar
-from benchmarks.measure import medir_consulta
-from warehouse.connection import abrir
+from benchmarks.queries import read_suite, build_query
+from benchmarks.measure import measure_query
+from warehouse.connection import open_connection
 
-ANO = 2024
+YEAR = 2024
 TIMEOUT_S = 300
-SAIDA = Path(__file__).resolve().parent / "results"
+OUTPUT = Path(__file__).resolve().parent / "results"
 
 
-def ram_disponivel_mb() -> int:
+def available_ram_mb() -> int:
     with open("/proc/meminfo") as meminfo:
-        return next(int(linha.split()[1]) // 1024 for linha in meminfo if linha.startswith("MemAvailable"))
+        return next(int(row.split()[1]) // 1024 for row in meminfo if row.startswith("MemAvailable"))
 
 
 def main() -> None:
-    escopo = sys.argv[1]
-    with abrir(autocommit=True) as con, con.cursor() as cur:
+    scope = sys.argv[1]
+    with open_connection(autocommit=True) as con, con.cursor() as cur:
         cur.execute(f"SET statement_timeout = {TIMEOUT_S * 1000}")
         cur.execute("SELECT current_database(), pg_size_pretty(pg_database_size(current_database())), "
                     "current_setting('shared_buffers')")
-        banco, tamanho, shared_buffers = cur.fetchone()
-        resultado = {"motor": "postgres", "banco": banco, "escopo": escopo, "year": ANO, "tamanho": tamanho,
-                     "shared_buffers": shared_buffers, "ram_disponivel_mb": ram_disponivel_mb(), "consultas": {}}
+        database, size_of, shared_buffers = cur.fetchone()
+        result = {"engine": "postgres", "database": database, "scope": scope, "year": YEAR, "size_of": size_of,
+                     "shared_buffers": shared_buffers, "available_ram_mb": available_ram_mb(), "consultas": {}}
 
-        for q, consulta in ler_suite().items():
-            sql = montar(consulta["sql"], "postgres", escopo, ANO)
+        for q, query in read_suite().items():
+            sql = build_query(query["sql"], "postgres", scope, YEAR)
 
-            def executar() -> int:
+            def execute_query() -> int:
                 cur.execute(sql)
                 return len(cur.fetchall())
 
-            medida = medir_consulta(executar, (psycopg.errors.QueryCanceled,))
-            resultado["consultas"][q] = medida
-            print(f"{banco} {escopo} {q}: {medida['linhas']} rows, {medida['execucoes']} runs, "
-                  f"p50 {medida.get('p50_s')} s, p95 {medida.get('p95_s')} s, "
-                  f"{'TIMED OUT ' + str(TIMEOUT_S) + ' s' if medida['estourou_timeout'] else 'over 10 s' if medida['passa_de_10s'] else 'within 10 s'}",
+            measure = measure_query(execute_query, (psycopg.errors.QueryCanceled,))
+            result["consultas"][q] = measure
+            print(f"{database} {scope} {q}: {measure['rows']} rows, {measure['execucoes']} runs, "
+                  f"p50 {measure.get('p50_s')} s, p95 {measure.get('p95_s')} s, "
+                  f"{'TIMED OUT ' + str(TIMEOUT_S) + ' s' if measure['timed_out'] else 'over 10 s' if measure['over_10s'] else 'within 10 s'}",
                   flush=True)
 
-    SAIDA.mkdir(exist_ok=True)
-    (SAIDA / f"postgres_{banco}_{escopo}.json").write_text(json.dumps(resultado, ensure_ascii=False, indent=1))
+    OUTPUT.mkdir(exist_ok=True)
+    (OUTPUT / f"postgres_{database}_{scope}.json").write_text(json.dumps(result, ensure_ascii=False, indent=1))
 
 
 if __name__ == "__main__":

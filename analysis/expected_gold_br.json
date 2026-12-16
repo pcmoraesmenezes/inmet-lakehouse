@@ -1,60 +1,60 @@
 {
- "por_ano": {
+ "by_year": {
   "2016": {
-   "prata": 3981621,
-   "fato": 3974232,
-   "fato_mg": 475714
+   "silver": 3981621,
+   "fact": 3974232,
+   "mg_fact": 475714
   },
   "2017": {
-   "prata": 4285775,
-   "fato": 4273932,
-   "fato_mg": 518472
+   "silver": 4285775,
+   "fact": 4273932,
+   "mg_fact": 518472
   },
   "2018": {
-   "prata": 4632236,
-   "fato": 4624765,
-   "fato_mg": 569193
+   "silver": 4632236,
+   "fact": 4624765,
+   "mg_fact": 569193
   },
   "2019": {
-   "prata": 4630605,
-   "fato": 4614294,
-   "fato_mg": 571431
+   "silver": 4630605,
+   "fact": 4614294,
+   "mg_fact": 571431
   },
   "2020": {
-   "prata": 3995480,
-   "fato": 3981043,
-   "fato_mg": 530765
+   "silver": 3995480,
+   "fact": 3981043,
+   "mg_fact": 530765
   },
   "2021": {
-   "prata": 2953485,
-   "fato": 2953485,
-   "fato_mg": 505048
+   "silver": 2953485,
+   "fact": 2953485,
+   "mg_fact": 505048
   },
   "2022": {
-   "prata": 3440842,
-   "fato": 3440842,
-   "fato_mg": 556188
+   "silver": 3440842,
+   "fact": 3440842,
+   "mg_fact": 556188
   },
   "2023": {
-   "prata": 4224534,
-   "fato": 4224534,
-   "fato_mg": 570844
+   "silver": 4224534,
+   "fact": 4224534,
+   "mg_fact": 570844
   },
   "2024": {
-   "prata": 4078527,
-   "fato": 4078527,
-   "fato_mg": 564055
+   "silver": 4078527,
+   "fact": 4078527,
+   "mg_fact": 564055
   },
   "2025": {
-   "prata": 3532916,
-   "fato": 3532916,
-   "fato_mg": 531711
+   "silver": 3532916,
+   "fact": 3532916,
+   "mg_fact": 531711
   }
  },
- "dimensao": {
-  "linhas": 906,
-  "estacoes": 645,
-  "linhas_mg": 86,
-  "estacoes_com_mais_de_uma_versao": 235
+ "dimension_table": {
+  "rows": 906,
+  "stations": 645,
+  "mg_rows": 86,
+  "stations_with_more_than_one_version": 235
  }
 }

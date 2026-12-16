@@ -11,27 +11,27 @@ BORDER_TOLERANCE_KM = 10
 
 
 def load_outline() -> list[list[tuple[float, float]]]:
-    geometria = json.loads(OUTLINE.read_text(encoding="utf-8"))["features"][0]["geometry"]
-    poligonos = geometria["coordinates"] if geometria["type"] == "MultiPolygon" else [geometria["coordinates"]]
-    return [[tuple(p) for p in poligono[0]] for poligono in poligonos]
+    geometry = json.loads(OUTLINE.read_text(encoding="utf-8"))["features"][0]["geometry"]
+    polygons = geometry["coordinates"] if geometry["type"] == "MultiPolygon" else [geometry["coordinates"]]
+    return [[tuple(p) for p in polygon[0]] for polygon in polygons]
 
 
 def load_outlines() -> dict[str, list[list[tuple[float, float]]]]:
     features = json.loads(OUTLINES.read_text(encoding="utf-8"))["features"]
-    return {f["properties"]["state"]: [[tuple(p) for p in poligono[0]] for poligono in f["geometry"]["coordinates"]]
+    return {f["properties"]["state"]: [[tuple(p) for p in polygon[0]] for polygon in f["geometry"]["coordinates"]]
             for f in features}
 
 
-def dentro(lon: float, lat: float, aneis: list[list[tuple[float, float]]]) -> bool:
-    return any(_inside_ring(lon, lat, anel) for anel in aneis)
+def inside(lon: float, lat: float, rings: list[list[tuple[float, float]]]) -> bool:
+    return any(_inside_ring(lon, lat, ring) for ring in rings)
 
 
-def _inside_ring(lon: float, lat: float, anel: list[tuple[float, float]]) -> bool:
-    cruzamentos = 0
-    for (x1, y1), (x2, y2) in zip(anel, anel[1:] + anel[:1]):
+def _inside_ring(lon: float, lat: float, ring: list[tuple[float, float]]) -> bool:
+    matches = 0
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]):
         if (y1 > lat) != (y2 > lat) and lon < x1 + (lat - y1) * (x2 - x1) / (y2 - y1):
-            cruzamentos += 1
-    return cruzamentos % 2 == 1
+            matches += 1
+    return matches % 2 == 1
 
 
 def distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -49,14 +49,14 @@ def distance_to_segment(p: tuple[float, float], a: tuple[float, float], b: tuple
     return math.dist(p, (a[0] + t * dx, a[1] + t * dy))
 
 
-def distance_to_border_km(lon: float, lat: float, aneis: list[list[tuple[float, float]]]) -> float:
-    escala = math.cos(math.radians(lat))
-    ponto = (lon * escala, lat)
-    graus = min(distance_to_segment(ponto, (x1 * escala, y1), (x2 * escala, y2))
-                for anel in aneis for (x1, y1), (x2, y2) in zip(anel, anel[1:] + anel[:1]))
-    return graus * KM_PER_DEGREE
+def distance_to_border_km(lon: float, lat: float, rings: list[list[tuple[float, float]]]) -> float:
+    scale = math.cos(math.radians(lat))
+    point = (lon * scale, lat)
+    degrees = min(distance_to_segment(point, (x1 * scale, y1), (x2 * scale, y2))
+                for ring in rings for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]))
+    return degrees * KM_PER_DEGREE
 
 
-def is_in_state(lon: float, lat: float, aneis: list[list[tuple[float, float]]]) -> bool:
+def is_in_state(lon: float, lat: float, rings: list[list[tuple[float, float]]]) -> bool:
     # The simplified outline and the 1:10m coast leave coastal or border stations a few km outside the polygon.
-    return dentro(lon, lat, aneis) or distance_to_border_km(lon, lat, aneis) <= BORDER_TOLERANCE_KM
+    return inside(lon, lat, rings) or distance_to_border_km(lon, lat, rings) <= BORDER_TOLERANCE_KM

@@ -7,37 +7,37 @@ import sys
 
 import pandas as pd
 
-from analysis.expected_gold import estacoes_em_mg
+from analysis.expected_gold import stations_in_mg
 from core.dimension import build_versions
 
-ESTACAO = "A502"
-ANO_NOVO = 2026
-DESLOCAMENTO_GRAUS = 0.02
+STATION = "A502"
+NEW_YEAR = 2026
+SHIFT_DEGREES = 0.02
 
 
-def com_versao_nova(estacoes: pd.DataFrame) -> pd.DataFrame:
-    nova = estacoes[estacoes.station_code == ESTACAO].sort_values("year").iloc[[-1]].assign(year=ANO_NOVO)
-    nova["lat"] = nova["lat"] + DESLOCAMENTO_GRAUS
-    return pd.concat([estacoes, nova], ignore_index=True)
+def with_new_version(stations: pd.DataFrame) -> pd.DataFrame:
+    nova = stations[stations.station_code == STATION].sort_values("year").iloc[[-1]].assign(year=NEW_YEAR)
+    nova["lat"] = nova["lat"] + SHIFT_DEGREES
+    return pd.concat([stations, nova], ignore_index=True)
 
 
-def chaves_trocadas(antes: pd.DataFrame, depois: pd.DataFrame, coluna: str) -> int:
-    a = antes.set_index(["station_code", "first_year"])[coluna]
-    d = depois.set_index(["station_code", "first_year"])[coluna]
+def changed_keys(before: pd.DataFrame, after: pd.DataFrame, column: str) -> int:
+    a = before.set_index(["station_code", "first_year"])[column]
+    d = after.set_index(["station_code", "first_year"])[column]
     return int((a != d.reindex(a.index)).sum())
 
 
 def main() -> None:
-    estacoes = estacoes_em_mg()
-    estacoes = estacoes[estacoes.em_mg]
-    antes, depois = build_versions(estacoes), build_versions(com_versao_nova(estacoes))
-    for dim in (antes, depois):
+    stations = stations_in_mg()
+    stations = stations[stations.em_mg]
+    before, after = build_versions(stations), build_versions(with_new_version(stations))
+    for dim in (before, after):
         dim["posicao"] = range(1, len(dim) + 1)
-    print(f"{ESTACAO} with a version in {ANO_NOVO}: dimension from {len(antes)} to {len(depois)} rows")
-    print(f"key by position:  {chaves_trocadas(antes, depois, 'posicao')} of {len(antes)} change")
-    trocadas = chaves_trocadas(antes, depois, "station_sk")
-    print(f"key by code and year: {trocadas} of {len(antes)} change, unique keys: {depois.station_sk.is_unique}")
-    sys.exit(1 if trocadas else 0)
+    print(f"{STATION} with a version in {NEW_YEAR}: dimension from {len(before)} to {len(after)} rows")
+    print(f"key by position:  {changed_keys(before, after, 'posicao')} of {len(before)} change")
+    swapped = changed_keys(before, after, "station_sk")
+    print(f"key by code and year: {swapped} of {len(before)} change, unique keys: {after.station_sk.is_unique}")
+    sys.exit(1 if swapped else 0)
 
 
 if __name__ == "__main__":

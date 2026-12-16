@@ -11,25 +11,25 @@ from core.transform import MEASURE_COLUMNS
 ONE_DECIMAL = Decimal("0.1")
 
 
-def linha(station_code: str, year: int, linhas: int, somas: list) -> str:
-    texto = [format(Decimal(s).quantize(ONE_DECIMAL), "f") if s is not None else "" for s in somas]
-    return "|".join([station_code, str(year), str(linhas), *texto])
+def row(station_code: str, year: int, rows: int, sums: list) -> str:
+    text = [format(Decimal(s).quantize(ONE_DECIMAL), "f") if s is not None else "" for s in sums]
+    return "|".join([station_code, str(year), str(rows), *text])
 
 
-def resumo(registros: list[tuple]) -> dict[int, str]:
+def summary(records: list[tuple]) -> dict[int, str]:
     """Takes (station_code, year, rows, *sums) and returns, per year, 'stations rows md5'."""
-    por_ano: dict[int, list[str]] = {}
-    for station_code, year, n, *somas in registros:
-        por_ano.setdefault(int(year), []).append(linha(station_code, int(year), n, somas))
+    by_year: dict[int, list[str]] = {}
+    for station_code, year, n, *sums in records:
+        by_year.setdefault(int(year), []).append(row(station_code, int(year), n, sums))
     return {year: f"{len(ls)} {sum(int(l.split('|')[2]) for l in ls)} "
                  f"{hashlib.md5(chr(10).join(sorted(ls)).encode()).hexdigest()}"
-            for year, ls in sorted(por_ano.items())}
+            for year, ls in sorted(by_year.items())}
 
 
-def sum_sql(coluna: str, motor: str) -> str:
-    if motor == "postgres":
-        return f"sum(round({coluna}::numeric, 1))"
-    return f"sum(cast(round({coluna}, 1) as decimal(14, 1)))"
+def sum_sql(column: str, engine: str) -> str:
+    if engine == "postgres":
+        return f"sum(round({column}::numeric, 1))"
+    return f"sum(cast(round({column}, 1) as decimal(14, 1)))"
 
 
-SUMS = {motor: ", ".join(sum_sql(c, motor) for c in MEASURE_COLUMNS) for motor in ("postgres", "lakehouse")}
+SUMS = {engine: ", ".join(sum_sql(c, engine) for c in MEASURE_COLUMNS) for engine in ("postgres", "lakehouse")}

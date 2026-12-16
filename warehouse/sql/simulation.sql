@@ -1,5 +1,5 @@
-CREATE TABLE dw.entrega (
+CREATE TABLE dw.delivery (
     year           smallint PRIMARY KEY,
-    entregue_em   timestamptz NOT NULL DEFAULT now(),
-    concluida_em  timestamptz
+    delivered_at   timestamptz NOT NULL DEFAULT now(),
+    completed_at  timestamptz
 );

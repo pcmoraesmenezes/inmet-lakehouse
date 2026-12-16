@@ -12,47 +12,47 @@ from pyspark.sql import SparkSession, functions as F
 from core.manifest import latest_by_url
 
 RAW = Path("/Volumes/workspace/inmet/raw/ons_corte")
-TABELA = "workspace.bronze.ons_curtailment"
+TABLE = "workspace.bronze.ons_curtailment"
 
 spark = SparkSession.builder.getOrCreate()
 # din_instante stays text here: another session time zone would shift the hour written by the source.
-spark.conf.set("spark.sql.session.timeZone", "UTC")
+spark.check_result.set("spark.sql.session.timeZone", "UTC")
 
 
-def manifesto() -> list[dict]:
-    linhas = (RAW / "manifest.jsonl").read_text(encoding="utf-8").splitlines()
-    return latest_by_url([json.loads(linha) for linha in linhas])
+def manifest() -> list[dict]:
+    rows = (RAW / "manifest.jsonl").read_text(encoding="utf-8").splitlines()
+    return latest_by_url([json.loads(row) for row in rows])
 
 
-def como_texto(registro: dict):
-    df = spark.read.parquet(str(RAW / registro["arquivo"]))
-    return df.select(*[F.col(c).cast("string").alias(c) for c in df.columns], F.lit(registro["fonte"]).alias("fonte"),
-                     F.lit(registro["year"]).alias("year"), F.lit(registro["sha256"]).alias("sha256"))
+def as_text(record: dict):
+    df = spark.read.parquet(str(RAW / record["source_file"]))
+    return df.select(*[F.col(c).cast("string").alias(c) for c in df.columns], F.lit(record["source_type"]).alias("source_type"),
+                     F.lit(record["year"]).alias("year"), F.lit(record["sha256"]).alias("sha256"))
 
 
-def carregar(fonte: str, year: int, registros: list[dict]) -> bool:
-    partes = [como_texto(r) for r in registros]
-    df = reduce(lambda a, b: a.unionByName(b, allowMissingColumns=True), partes)
-    esperado = sum(parte.count() for parte in partes)
-    escrita = df.write.format("delta").option("mergeSchema", "true")
-    if spark.catalog.tableExists(TABELA):
-        escrita.mode("overwrite").option("replaceWhere", f"fonte = '{fonte}' AND year = {year}").saveAsTable(TABELA)
+def load_station_year(source_type: str, year: int, records: list[dict]) -> bool:
+    parts = [as_text(r) for r in records]
+    df = reduce(lambda a, b: a.unionByName(b, allowMissingColumns=True), parts)
+    expected = sum(part.count() for part in parts)
+    writer_spec = df.write.format("delta").option("mergeSchema", "true")
+    if spark.catalog.tableExists(TABLE):
+        writer_spec.mode("overwrite").option("replaceWhere", f"source_type = '{source_type}' AND year = {year}").saveAsTable(TABLE)
     else:
-        escrita.partitionBy("fonte", "year").saveAsTable(TABELA)
-    gravado = spark.table(TABELA).filter((F.col("fonte") == fonte) & (F.col("year") == year)).count()
-    print(f"{fonte} {year}: {gravado} rows written, {esperado} in the {len(registros)} files, "
-          f"{'OK' if gravado == esperado else 'DIVERGE'}")
-    return gravado == esperado
+        writer_spec.partitionBy("source_type", "year").saveAsTable(TABLE)
+    written = spark.table(TABLE).filter((F.col("source_type") == source_type) & (F.col("year") == year)).count()
+    print(f"{source_type} {year}: {written} rows written, {expected} in the {len(records)} files, "
+          f"{'OK' if written == expected else 'DIVERGE'}")
+    return written == expected
 
 
 def main() -> None:
-    registros = manifesto()
-    partes = sorted({(r["fonte"], r["year"]) for r in registros})
-    resultados = [carregar(fonte, year, [r for r in registros if (r["fonte"], r["year"]) == (fonte, year)])
-                  for fonte, year in partes]
+    records = manifest()
+    parts = sorted({(r["source_type"], r["year"]) for r in records})
+    results = [load_station_year(source_type, year, [r for r in records if (r["source_type"], r["year"]) == (source_type, year)])
+                  for source_type, year in parts]
     print("\nrestriction reason, in rows:")
-    spark.table(TABELA).groupBy("fonte", "cod_razaorestricao").count().orderBy("fonte", "cod_razaorestricao").show()
-    if not all(resultados):
+    spark.table(TABLE).groupBy("source_type", "cod_razaorestricao").count().orderBy("source_type", "cod_razaorestricao").show()
+    if not all(results):
         raise SystemExit("the curtailment bronze differs from the files")
 
 

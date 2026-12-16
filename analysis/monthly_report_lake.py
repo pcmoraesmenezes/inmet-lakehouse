@@ -10,13 +10,13 @@ sys.path.insert(0, str(ROOT))
 
 from pyspark.sql import SparkSession
 
-from benchmarks.queries import ORIGENS
-from core.monthly_report import impressao, build_csv, month_sql
+from benchmarks.queries import ORIGINS
+from core.monthly_report import fingerprint_of, build_csv, month_sql
 
-ANO = 2024
+YEAR = 2024
 
 spark = SparkSession.builder.getOrCreate()
-spark.conf.set("spark.sql.session.timeZone", "UTC")
-for mes in range(1, 13):
-    registros = spark.sql(month_sql("lakehouse", ORIGENS["lakehouse"], ANO, mes)).collect()
-    print(f"report {ANO}-{mes:02d} {impressao(build_csv([tuple(r) for r in registros]))}")
+spark.check_result.set("spark.sql.session.timeZone", "UTC")
+for month in range(1, 13):
+    records = spark.sql(month_sql("lakehouse", ORIGINS["lakehouse"], YEAR, month)).collect()
+    print(f"report {YEAR}-{month:02d} {fingerprint_of(build_csv([tuple(r) for r in records]))}")

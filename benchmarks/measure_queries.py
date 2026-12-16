@@ -11,27 +11,27 @@ sys.path.insert(0, str(ROOT))
 
 from pyspark.sql import SparkSession
 
-from benchmarks.queries import ler_suite, montar
-from benchmarks.measure import medir_consulta
+from benchmarks.queries import read_suite, build_query
+from benchmarks.measure import measure_query
 
-FATO = "workspace.gold.fact_measurement_hourly"
-ESCOPOS = ("MG", "BR")
-ANO = 2024
+FACT = "workspace.gold.fact_measurement_hourly"
+SCOPES = ("MG", "BR")
+YEAR = 2024
 
 spark = SparkSession.builder.getOrCreate()
-spark.conf.set("spark.sql.session.timeZone", "UTC")
+spark.check_result.set("spark.sql.session.timeZone", "UTC")
 
-detalhe = spark.sql(f"DESCRIBE DETAIL {FATO}").first()
-linhas_fato = spark.table(FATO).count()
-print(f"fact: {linhas_fato} rows, {detalhe.sizeInBytes / 1024 ** 2:.0f} MB in {detalhe.numFiles} files")
+detail = spark.sql(f"DESCRIBE DETAIL {FACT}").first()
+fact_rows = spark.table(FACT).count()
+print(f"fact: {fact_rows} rows, {detail.sizeInBytes / 1024 ** 2:.0f} MB in {detail.numFiles} files")
 
-for escopo in ESCOPOS:
-    resultado = {"motor": "lakehouse", "banco": FATO, "escopo": escopo, "year": ANO, "linhas_fato": linhas_fato,
-                 "tamanho_mb": round(detalhe.sizeInBytes / 1024 ** 2), "consultas": {}}
-    for q, consulta in ler_suite().items():
-        sql = montar(consulta["sql"], "lakehouse", escopo, ANO)
-        medida = medir_consulta(lambda: len(spark.sql(sql).collect()))
-        resultado["consultas"][q] = medida
-        print(f"lakehouse {escopo} {q}: {medida['linhas']} rows, {medida['execucoes']} runs, "
-              f"p50 {medida['p50_s']} s, p95 {medida['p95_s']} s, {'over 10 s' if medida['passa_de_10s'] else 'within 10 s'}")
-    print(json.dumps(resultado, ensure_ascii=False))
+for scope in SCOPES:
+    result = {"engine": "lakehouse", "database": FACT, "scope": scope, "year": YEAR, "fact_rows": fact_rows,
+                 "size_mb": round(detail.sizeInBytes / 1024 ** 2), "consultas": {}}
+    for q, query in read_suite().items():
+        sql = build_query(query["sql"], "lakehouse", scope, YEAR)
+        measure = measure_query(lambda: len(spark.sql(sql).collect()))
+        result["consultas"][q] = measure
+        print(f"lakehouse {scope} {q}: {measure['rows']} rows, {measure['execucoes']} runs, "
+              f"p50 {measure['p50_s']} s, p95 {measure['p95_s']} s, {'over 10 s' if measure['over_10s'] else 'within 10 s'}")
+    print(json.dumps(result, ensure_ascii=False))
