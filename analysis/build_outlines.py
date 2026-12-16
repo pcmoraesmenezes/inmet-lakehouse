@@ -46,10 +46,10 @@ def main(origem: str) -> None:
         geometria = f["geometry"]
         poligonos = geometria["coordinates"] if geometria["type"] == "MultiPolygon" else [geometria["coordinates"]]
         aneis = [simplificar_anel(p[0], TOLERANCIA_GRAUS) for p in poligonos]
-        ufs.append({"type": "Feature", "properties": {"uf": f["properties"]["postal"], "nome": f["properties"]["name"]},
+        ufs.append({"type": "Feature", "properties": {"state": f["properties"]["postal"], "name": f["properties"]["name"]},
                     "geometry": {"type": "MultiPolygon", "coordinates": [[a] for a in aneis if len(a) >= 4]}})
     colecao = {"type": "FeatureCollection", "fonte": "Natural Earth 1:10m admin-1 (dominio publico), simplificado em 0,01 grau",
-               "features": sorted(ufs, key=lambda u: u["properties"]["uf"])}
+               "features": sorted(ufs, key=lambda u: u["properties"]["state"])}
     SAIDA.write_text(json.dumps(colecao, separators=(",", ":")), encoding="utf-8")
     print(f"{len(ufs)} UFs, {sum(len(a) for u in ufs for p in u['geometry']['coordinates'] for a in p)} pontos, "
           f"{SAIDA.stat().st_size} bytes")

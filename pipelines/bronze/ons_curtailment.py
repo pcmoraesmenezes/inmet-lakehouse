@@ -27,29 +27,29 @@ def manifesto() -> list[dict]:
 def como_texto(registro: dict):
     df = spark.read.parquet(str(RAW / registro["arquivo"]))
     return df.select(*[F.col(c).cast("string").alias(c) for c in df.columns], F.lit(registro["fonte"]).alias("fonte"),
-                     F.lit(registro["ano"]).alias("ano"), F.lit(registro["sha256"]).alias("sha256"))
+                     F.lit(registro["year"]).alias("year"), F.lit(registro["sha256"]).alias("sha256"))
 
 
-def carregar(fonte: str, ano: int, registros: list[dict]) -> bool:
+def carregar(fonte: str, year: int, registros: list[dict]) -> bool:
     partes = [como_texto(r) for r in registros]
     df = reduce(lambda a, b: a.unionByName(b, allowMissingColumns=True), partes)
     esperado = sum(parte.count() for parte in partes)
     escrita = df.write.format("delta").option("mergeSchema", "true")
     if spark.catalog.tableExists(TABELA):
-        escrita.mode("overwrite").option("replaceWhere", f"fonte = '{fonte}' AND ano = {ano}").saveAsTable(TABELA)
+        escrita.mode("overwrite").option("replaceWhere", f"fonte = '{fonte}' AND year = {year}").saveAsTable(TABELA)
     else:
-        escrita.partitionBy("fonte", "ano").saveAsTable(TABELA)
-    gravado = spark.table(TABELA).filter((F.col("fonte") == fonte) & (F.col("ano") == ano)).count()
-    print(f"{fonte} {ano}: {gravado} linhas gravadas, {esperado} nos {len(registros)} arquivos, "
+        escrita.partitionBy("fonte", "year").saveAsTable(TABELA)
+    gravado = spark.table(TABELA).filter((F.col("fonte") == fonte) & (F.col("year") == year)).count()
+    print(f"{fonte} {year}: {gravado} linhas gravadas, {esperado} nos {len(registros)} arquivos, "
           f"{'OK' if gravado == esperado else 'DIVERGE'}")
     return gravado == esperado
 
 
 def main() -> None:
     registros = manifesto()
-    partes = sorted({(r["fonte"], r["ano"]) for r in registros})
-    resultados = [carregar(fonte, ano, [r for r in registros if (r["fonte"], r["ano"]) == (fonte, ano)])
-                  for fonte, ano in partes]
+    partes = sorted({(r["fonte"], r["year"]) for r in registros})
+    resultados = [carregar(fonte, year, [r for r in registros if (r["fonte"], r["year"]) == (fonte, year)])
+                  for fonte, year in partes]
     print("\nrazão da restrição, em linhas:")
     spark.table(TABELA).groupBy("fonte", "cod_razaorestricao").count().orderBy("fonte", "cod_razaorestricao").show()
     if not all(resultados):

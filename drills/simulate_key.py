@@ -16,14 +16,14 @@ DESLOCAMENTO_GRAUS = 0.02
 
 
 def com_versao_nova(estacoes: pd.DataFrame) -> pd.DataFrame:
-    nova = estacoes[estacoes.cod == ESTACAO].sort_values("ano").iloc[[-1]].assign(ano=ANO_NOVO)
+    nova = estacoes[estacoes.station_code == ESTACAO].sort_values("year").iloc[[-1]].assign(year=ANO_NOVO)
     nova["lat"] = nova["lat"] + DESLOCAMENTO_GRAUS
     return pd.concat([estacoes, nova], ignore_index=True)
 
 
 def chaves_trocadas(antes: pd.DataFrame, depois: pd.DataFrame, coluna: str) -> int:
-    a = antes.set_index(["cod", "first_year"])[coluna]
-    d = depois.set_index(["cod", "first_year"])[coluna]
+    a = antes.set_index(["station_code", "first_year"])[coluna]
+    d = depois.set_index(["station_code", "first_year"])[coluna]
     return int((a != d.reindex(a.index)).sum())
 
 

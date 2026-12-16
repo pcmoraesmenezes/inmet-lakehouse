@@ -32,7 +32,7 @@ def geracao_por_ano() -> pd.DataFrame:
     conjunto = F.upper("usina").startswith("CONJ")
     unidade = F.when(F.col("ceg").isNotNull(), F.trim("ceg")).when(conjunto, F.upper(F.trim("id_ons")))
     return (spark.table(GERACAO).filter(F.col("tipo").isin(*MEDIDA_DO_TIPO))
-            .groupBy("tipo", unidade.alias("unidade"), "ano").agg(F.sum("generation_mw_avg").alias("mwh"))
+            .groupBy("tipo", unidade.alias("unidade"), "year").agg(F.sum("generation_mw_avg").alias("mwh"))
             .filter(F.col("unidade").isNotNull() & F.col("mwh").isNotNull())).toPandas()
 
 
@@ -42,17 +42,17 @@ def ligacao() -> pd.DataFrame:
 
 
 def estacoes() -> pd.DataFrame:
-    dias = (spark.table(MEDICAO).groupBy("cod", "ano", F.to_date("observed_at_utc").alias("dia"))
+    dias = (spark.table(MEDICAO).groupBy("station_code", "year", F.to_date("observed_at_utc").alias("dia"))
             .agg(F.count("wind_speed_ms").alias("vento"), F.sum((F.col("radiation_kj_m2") > 0).cast("int")).alias("sol"))
-            .groupBy("cod", "ano").agg(F.sum((F.col("vento") >= 18).cast("int")).alias("dias_vento"),
+            .groupBy("station_code", "year").agg(F.sum((F.col("vento") >= 18).cast("int")).alias("dias_vento"),
                                        F.sum((F.col("sol") >= 10).cast("int")).alias("dias_sol")))
-    locais = spark.table(ESTACAO).filter("in_state").select("cod", "ano", "lat", "lon")
-    return dias.join(locais, ["cod", "ano"]).toPandas()
+    locais = spark.table(ESTACAO).filter("in_state").select("station_code", "year", "lat", "lon")
+    return dias.join(locais, ["station_code", "year"]).toPandas()
 
 
 def gravar(tabela: pd.DataFrame) -> None:
     linhas = [tuple(None if pd.isna(v) else nativo(v) for v in r) for r in tabela.itertuples(index=False)]
-    esquema = "tipo string, unidade string, ano int, estacao string, km double"
+    esquema = "tipo string, unidade string, year int, estacao string, km double"
     (spark.createDataFrame(linhas, schema=esquema).write.format("delta").mode("overwrite")
      .option("overwriteSchema", "true").saveAsTable(TABELA))
 

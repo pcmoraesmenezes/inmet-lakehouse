@@ -21,12 +21,12 @@ def preenchido(coluna: str):
     return F.when(F.trim(coluna) != "", F.trim(coluna))
 
 
-def preparar(fonte: str, ano: int):
+def preparar(fonte: str, year: int):
     # A hora fica como o ONS publica, no horário de Brasília.
-    return spark.table(BRONZE).filter((F.col("fonte") == fonte) & (F.col("ano") == ano)).select(
+    return spark.table(BRONZE).filter((F.col("fonte") == fonte) & (F.col("year") == year)).select(
         "fonte",
         F.col("din_instante").cast("timestamp").alias("observed_at_local"),
-        F.col("id_subsistema").alias("subsystem_id"), F.col("id_estado").alias("uf"), F.col("nom_usina").alias("usina"), "id_ons",
+        F.col("id_subsistema").alias("subsystem_id"), F.col("id_estado").alias("state"), F.col("nom_usina").alias("usina"), "id_ons",
         F.when(F.trim("ceg") != SEM_CEG, F.col("ceg")).alias("ceg"),
         numero("val_geracao").alias("generation_mw_avg"),
         numero("val_geracaolimitada").alias("limit_mw_avg"),
@@ -35,19 +35,19 @@ def preparar(fonte: str, ano: int):
         preenchido("cod_razaorestricao").alias("razao"),
         preenchido("cod_origemrestricao").alias("origem"),
         F.expr("try_cast(num_minutos_restricao AS int)").alias("restriction_minutes"),
-        "ano")
+        "year")
 
 
-def carregar(fonte: str, ano: int) -> None:
-    quadro = preparar(fonte, ano)
-    colunas = ", ".join(f"{nome} {tipo}" for nome, tipo in quadro.dtypes)
-    spark.sql(f"CREATE TABLE IF NOT EXISTS {PRATA} ({colunas}) USING DELTA PARTITIONED BY (fonte, ano)")
+def carregar(fonte: str, year: int) -> None:
+    quadro = preparar(fonte, year)
+    colunas = ", ".join(f"{name} {tipo}" for name, tipo in quadro.dtypes)
+    spark.sql(f"CREATE TABLE IF NOT EXISTS {PRATA} ({colunas}) USING DELTA PARTITIONED BY (fonte, year)")
     (quadro.write.format("delta").mode("overwrite")
-     .option("replaceWhere", f"fonte = '{fonte}' AND ano = {ano}").saveAsTable(PRATA))
+     .option("replaceWhere", f"fonte = '{fonte}' AND year = {year}").saveAsTable(PRATA))
 
 
-def conferir(fonte: str, ano: int) -> bool:
-    recorte = (F.col("fonte") == fonte) & (F.col("ano") == ano)
+def conferir(fonte: str, year: int) -> bool:
+    recorte = (F.col("fonte") == fonte) & (F.col("year") == year)
 
     def informados(coluna: str):
         return F.count(preenchido(coluna))
@@ -63,7 +63,7 @@ def conferir(fonte: str, ano: int) -> bool:
         F.col("observed_at_local").isNull() | ~F.minute("observed_at_local").isin(0, 30)).count()
     repetidas = tabela.groupBy("id_ons", "usina", "ceg", "observed_at_local").count().filter("count > 1").count()
     ok = tuple(bronze) == tuple(prata) and fora_da_meia_hora == 0 and repetidas == 0
-    print(f"{fonte} {ano}: {prata[0]} linhas, {prata[2]} com limite, {fora_da_meia_hora} fora da meia hora, "
+    print(f"{fonte} {year}: {prata[0]} linhas, {prata[2]} com limite, {fora_da_meia_hora} fora da meia hora, "
           f"{repetidas} repetidas, {'OK' if ok else 'DIVERGE'}")
     return ok
 
@@ -77,28 +77,28 @@ def regras_do_campo() -> None:
         return F.sum(F.when(condicao, 1).otherwise(0))
 
     print("\nlinhas que fogem do dicionário:")
-    (spark.table(PRATA).groupBy("fonte", "ano").agg(
+    (spark.table(PRATA).groupBy("fonte", "year").agg(
         quantas(limitada & F.col("razao").isNull()).alias("limite_sem_razao"),
         quantas(~limitada & F.col("razao").isNotNull()).alias("razao_sem_limite"),
         quantas(limitada & (F.abs(F.col("curtailed_mw_avg") - pela_conta) > TOLERANCIA_MW)).alias("frustrada_diferente"),
         quantas(limitada & (F.col("reference_mw_avg") < F.col("generation_mw_avg"))).alias("gerou_acima_da_referencia"))
-     .orderBy("fonte", "ano").show())
+     .orderBy("fonte", "year").show())
 
 
 def energia_frustrada() -> None:
     print("energia frustrada em TWh, por razão:")
     (spark.table(PRATA).filter(F.col("limit_mw_avg").isNotNull())
-     .groupBy("fonte", "ano").pivot("razao")
+     .groupBy("fonte", "year").pivot("razao")
      .agg(F.round(F.sum("curtailed_mw_avg") * HORAS_POR_LINHA / 1e6, 2))
-     .orderBy("fonte", "ano").show())
+     .orderBy("fonte", "year").show())
 
 
 def main() -> None:
-    partes = sorted((r.fonte, r.ano) for r in spark.table(BRONZE).select("fonte", "ano").distinct().collect())
+    partes = sorted((r.fonte, r.year) for r in spark.table(BRONZE).select("fonte", "year").distinct().collect())
     resultados = []
-    for fonte, ano in partes:
-        carregar(fonte, ano)
-        resultados.append(conferir(fonte, ano))
+    for fonte, year in partes:
+        carregar(fonte, year)
+        resultados.append(conferir(fonte, year))
     regras_do_campo()
     energia_frustrada()
     if not all(resultados):

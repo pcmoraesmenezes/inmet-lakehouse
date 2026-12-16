@@ -27,8 +27,8 @@ def cadastro(siga: pd.DataFrame, contornos: dict) -> pd.DataFrame:
     zerada = (usinas.lat == 0) | (usinas.lon == 0)
     usinas.loc[zerada, ["lat", "lon"]] = float("nan")
     usinas["has_coordinates"] = usinas.lat.notna() & usinas.lon.notna()
-    usinas["inside_state"] = [bool(tem and uf in contornos and geo.is_in_state(lo, la, contornos[uf]))
-                              for tem, uf, la, lo in zip(usinas.has_coordinates, usinas.siga_state, usinas.lat, usinas.lon)]
+    usinas["inside_state"] = [bool(tem and state in contornos and geo.is_in_state(lo, la, contornos[state]))
+                              for tem, state, la, lo in zip(usinas.has_coordinates, usinas.siga_state, usinas.lat, usinas.lon)]
     return (usinas.sort_values("has_coordinates", ascending=False, kind="stable")
             .drop_duplicates("ceg_core").dropna(subset=["ceg_core"]))
 

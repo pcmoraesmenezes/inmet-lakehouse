@@ -32,7 +32,7 @@ def troca_de_tipo_com_leitor(ctl: psycopg.Connection) -> None:
         time.sleep(ESPERA_LEITOR_S)
         with abrir(autocommit=True) as outra:
             inicio = time.perf_counter()
-            outra.execute(f"SELECT count(*) FROM {COPIA} WHERE cod = 'A502'").fetchone()
+            outra.execute(f"SELECT count(*) FROM {COPIA} WHERE station_code = 'A502'").fetchone()
             espera.append(time.perf_counter() - inicio)
 
     fio = threading.Thread(target=leitor)

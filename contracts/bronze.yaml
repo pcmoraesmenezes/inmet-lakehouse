@@ -3,31 +3,31 @@ tabelas:
   workspace.bronze.inmet_lines:
     descricao: Todas as linhas dos CSV do INMET como texto, metadados e cabeçalho incluídos, sem converter nada.
     grao: uma linha por linha de arquivo CSV
-    particao: ano
+    particao: year
     frescor: anos_do_manifesto
     colunas:
-      - {nome: arquivo, tipo: string, nulo: false}
-      - {nome: uf, tipo: string, nulo: false}
-      - {nome: ano, tipo: int, nulo: false}
-      - {nome: ingested_at, tipo: timestamp, nulo: false}
-      - {nome: c00, tipo: string, nulo: true}
-      - {nome: c01, tipo: string, nulo: true}
-      - {nome: c02, tipo: string, nulo: true}
-      - {nome: c03, tipo: string, nulo: true}
-      - {nome: c04, tipo: string, nulo: true}
-      - {nome: c05, tipo: string, nulo: true}
-      - {nome: c06, tipo: string, nulo: true}
-      - {nome: c07, tipo: string, nulo: true}
-      - {nome: c08, tipo: string, nulo: true}
-      - {nome: c09, tipo: string, nulo: true}
-      - {nome: c10, tipo: string, nulo: true}
-      - {nome: c11, tipo: string, nulo: true}
-      - {nome: c12, tipo: string, nulo: true}
-      - {nome: c13, tipo: string, nulo: true}
-      - {nome: c14, tipo: string, nulo: true}
-      - {nome: c15, tipo: string, nulo: true}
-      - {nome: c16, tipo: string, nulo: true}
-      - {nome: c17, tipo: string, nulo: true}
-      - {nome: c18, tipo: string, nulo: true}
-      - {nome: c19, tipo: string, nulo: true}
-      - {nome: sha256, tipo: string, nulo: false}
+      - {name: arquivo, tipo: string, nulo: false}
+      - {name: state, tipo: string, nulo: false}
+      - {name: year, tipo: int, nulo: false}
+      - {name: ingested_at, tipo: timestamp, nulo: false}
+      - {name: c00, tipo: string, nulo: true}
+      - {name: c01, tipo: string, nulo: true}
+      - {name: c02, tipo: string, nulo: true}
+      - {name: c03, tipo: string, nulo: true}
+      - {name: c04, tipo: string, nulo: true}
+      - {name: c05, tipo: string, nulo: true}
+      - {name: c06, tipo: string, nulo: true}
+      - {name: c07, tipo: string, nulo: true}
+      - {name: c08, tipo: string, nulo: true}
+      - {name: c09, tipo: string, nulo: true}
+      - {name: c10, tipo: string, nulo: true}
+      - {name: c11, tipo: string, nulo: true}
+      - {name: c12, tipo: string, nulo: true}
+      - {name: c13, tipo: string, nulo: true}
+      - {name: c14, tipo: string, nulo: true}
+      - {name: c15, tipo: string, nulo: true}
+      - {name: c16, tipo: string, nulo: true}
+      - {name: c17, tipo: string, nulo: true}
+      - {name: c18, tipo: string, nulo: true}
+      - {name: c19, tipo: string, nulo: true}
+      - {name: sha256, tipo: string, nulo: false}

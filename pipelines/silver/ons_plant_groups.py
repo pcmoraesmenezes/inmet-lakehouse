@@ -34,8 +34,8 @@ def main() -> None:
 
     print("sem ceg e fora de conjunto, as maiores:")
     (renovavel.filter(F.col("ceg").isNull() & ~e_conjunto)
-     .groupBy("tipo", "usina", "id_ons", "uf", "dispatch_mode")
-     .agg(F.round(F.sum("generation_mw_avg") / 1e6, 2).alias("twh"), F.min("ano").alias("de"), F.max("ano").alias("ate"))
+     .groupBy("tipo", "usina", "id_ons", "state", "dispatch_mode")
+     .agg(F.round(F.sum("generation_mw_avg") / 1e6, 2).alias("twh"), F.min("year").alias("de"), F.max("year").alias("ate"))
      .orderBy(F.desc("twh")).show(70, truncate=False))
 
     conjuntos = (renovavel.filter(F.col("ceg").isNull() & e_conjunto)

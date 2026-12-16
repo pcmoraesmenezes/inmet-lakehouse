@@ -17,19 +17,19 @@ def sha256(caminho: Path) -> str:
 
 def read_manifest(raw: Path) -> dict[int, dict]:
     registros = (json.loads(l) for l in (raw / "manifest.jsonl").read_text(encoding="utf-8").splitlines())
-    return {r["ano"]: r for r in registros}
+    return {r["year"]: r for r in registros}
 
 
-def extract_year(raw: Path, ano: int, registro: dict, destino: Path, uf: str | None = None) -> int:
+def extract_year(raw: Path, year: int, registro: dict, destino: Path, state: str | None = None) -> int:
     zip_path = raw / registro["arquivo"]
     obtido = sha256(zip_path)
     if obtido != registro["sha256"]:
         raise ValueError(f"{registro['arquivo']} diverge do manifesto: sha256 {obtido[:16]} contra {registro['sha256'][:16]}")
-    pasta = destino / str(ano)
+    pasta = destino / str(year)
     pasta.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(zip_path) as z:
         membros = [m for m in z.infolist()
-                   if not m.is_dir() and m.filename.upper().endswith(".CSV") and (uf is None or f"_{uf}_" in m.filename)]
+                   if not m.is_dir() and m.filename.upper().endswith(".CSV") and (state is None or f"_{state}_" in m.filename)]
         for m in membros:
             alvo = pasta / Path(m.filename).name
             if not alvo.exists() or alvo.stat().st_size != m.file_size:

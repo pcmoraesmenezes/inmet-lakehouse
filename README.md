@@ -57,7 +57,7 @@ Rigid warehouse (Docker and `uv`). The ETL reads `PG_USER`, `PG_PASSWORD` and op
 cp .env.example .env
 docker compose up -d postgres
 docker exec -i inmet_pg sh -c 'psql -U "$POSTGRES_USER" -d inmet_dw' < warehouse/sql/schema.sql
-uv run --env-file .env python -m warehouse.run --ano 2016
+uv run --env-file .env python -m warehouse.run --year 2016
 ```
 
 `docker compose up -d etl` starts the simulation: a container that delivers one year every two minutes into a second database, `inmet_sim`, created with `warehouse/sql/schema.sql` plus the delivery ledger in `warehouse/sql/simulation.sql`. Raw CSVs go in `work/csv_mg/<year>/` and are not versioned.

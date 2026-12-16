@@ -14,24 +14,24 @@ def distances_km(lat: float, lon: float, lats: np.ndarray, lons: np.ndarray) -> 
 def points_by_year(geracao: pd.DataFrame, ligados: pd.DataFrame) -> pd.DataFrame:
     """Acrescenta a cada unidade e ano a coordenada mediana das usinas vigentes naquele ano."""
     com_local = ligados.loc[ligados.has_coordinates.eq(True), ["unidade", "inicio", "fim", "lat", "lon"]]
-    pares = geracao[["unidade", "ano"]].drop_duplicates().merge(com_local, on="unidade")
-    inicio_ano = pd.to_datetime(pares.ano.astype(str) + "-01-01")
-    fim_ano = pd.to_datetime(pares.ano.astype(str) + "-12-31")
+    pares = geracao[["unidade", "year"]].drop_duplicates().merge(com_local, on="unidade")
+    inicio_ano = pd.to_datetime(pares.year.astype(str) + "-01-01")
+    fim_ano = pd.to_datetime(pares.year.astype(str) + "-12-31")
     vigente = (pares.inicio.isna() | (pares.inicio <= fim_ano)) & (pares.fim.isna() | (pares.fim >= inicio_ano))
     # Mediana: uma coordenada errada no cadastro arrastaria a media por centenas de quilometros.
-    pontos = pares[vigente].groupby(["unidade", "ano"])[["lat", "lon"]].median().reset_index()
-    return geracao.merge(pontos, on=["unidade", "ano"], how="left")
+    pontos = pares[vigente].groupby(["unidade", "year"])[["lat", "lon"]].median().reset_index()
+    return geracao.merge(pontos, on=["unidade", "year"], how="left")
 
 
 def nearest(pontos: pd.DataFrame, estacoes: pd.DataFrame) -> pd.DataFrame:
     """Para cada ponto, a estação do mesmo ano mais próxima e a distância; vazio quando não há."""
-    por_ano = {ano: (g.cod.to_numpy(), g.lat.to_numpy(float), g.lon.to_numpy(float)) for ano, g in estacoes.groupby("ano")}
+    por_ano = {year: (g.station_code.to_numpy(), g.lat.to_numpy(float), g.lon.to_numpy(float)) for year, g in estacoes.groupby("year")}
     achados = []
     for p in pontos.itertuples():
-        if pd.isna(p.lat) or p.ano not in por_ano:
+        if pd.isna(p.lat) or p.year not in por_ano:
             achados.append((None, float("nan")))
             continue
-        cods, lats, lons = por_ano[p.ano]
+        cods, lats, lons = por_ano[p.year]
         km = distances_km(p.lat, p.lon, lats, lons)
         i = int(np.argmin(km))
         achados.append((cods[i], float(km[i])))
@@ -41,7 +41,7 @@ def nearest(pontos: pd.DataFrame, estacoes: pd.DataFrame) -> pd.DataFrame:
 def juncao(medidas: pd.DataFrame, limite_km: float) -> pd.DataFrame:
     """Uma linha por unidade e ano, com a estação e a distância só quando ela está dentro do limite."""
     fora = ~(medidas.km <= limite_km)
-    tabela = medidas[["tipo", "unidade", "ano", "estacao", "km"]].copy()
+    tabela = medidas[["tipo", "unidade", "year", "estacao", "km"]].copy()
     tabela.loc[fora, "estacao"] = None
     tabela.loc[fora, "km"] = float("nan")
     return tabela

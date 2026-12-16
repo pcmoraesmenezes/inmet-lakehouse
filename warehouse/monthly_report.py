@@ -18,7 +18,7 @@ SAIDA = Path(__file__).resolve().parent.parent / "analysis" / "reports"
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("ano", type=int)
+    parser.add_argument("year", type=int)
     parser.add_argument("--lake", type=Path)
     args = parser.parse_args()
 
@@ -29,13 +29,13 @@ def main() -> int:
             if partes[:1] == ["relatorio"]:
                 lake[partes[1]] = partes[2]
 
-    origem = origem_da_ouro([(cod, ano) for (_, cod, _), anos in fora_da_uf().items() for ano, _ in anos])
+    origem = origem_da_ouro([(station_code, year) for (_, station_code, _), anos in fora_da_uf().items() for year, _ in anos])
     SAIDA.mkdir(exist_ok=True)
     divergencias = 0
     with abrir(autocommit=True) as con, con.cursor() as cur:
         for mes in range(1, 13):
-            periodo = f"{args.ano}-{mes:02d}"
-            cur.execute(month_sql("postgres", origem, args.ano, mes))
+            periodo = f"{args.year}-{mes:02d}"
+            cur.execute(month_sql("postgres", origem, args.year, mes))
             texto = build_csv(cur.fetchall())
             (SAIDA / f"{periodo}.csv").write_text(texto, encoding="utf-8")
             situacao = ""

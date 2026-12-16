@@ -10,11 +10,11 @@ ALTITUDE_LIMIT_M = 50
 STATION_CODE_PATTERN = re.compile(r"[A-Z]\d{3}")
 
 
-def station_key(cod: str, first_year: int) -> int:
+def station_key(station_code: str, first_year: int) -> int:
     # Derivada de cod e first_year: acrescentar uma versão a uma estação não renumera as demais.
-    if not STATION_CODE_PATTERN.fullmatch(cod):
-        raise ValueError(f"codigo de estacao fora do padrao letra e tres digitos: {cod!r}")
-    return ((ord(cod[0]) - 64) * 1000 + int(cod[1:])) * 10000 + first_year
+    if not STATION_CODE_PATTERN.fullmatch(station_code):
+        raise ValueError(f"codigo de estacao fora do padrao letra e tres digitos: {station_code!r}")
+    return ((ord(station_code[0]) - 64) * 1000 + int(station_code[1:])) * 10000 + first_year
 
 
 def nativo(valor):
@@ -31,19 +31,19 @@ def has_moved(referencia, atual) -> bool:
 
 def build_versions(estacoes: pd.DataFrame) -> pd.DataFrame:
     linhas = []
-    for cod, grupo in estacoes.sort_values("ano").groupby("cod"):
+    for station_code, grupo in estacoes.sort_values("year").groupby("station_code"):
         versoes: list[dict] = []
         for registro in grupo.itertuples():
             if versoes and not has_moved(versoes[-1]["referencia"], registro):
-                versoes[-1].update(last_year=registro.ano, registro=registro)
+                versoes[-1].update(last_year=registro.year, registro=registro)
             else:
-                versoes.append(dict(first_year=registro.ano, last_year=registro.ano, referencia=registro, registro=registro))
+                versoes.append(dict(first_year=registro.year, last_year=registro.year, referencia=registro, registro=registro))
         ultimo = grupo.iloc[-1]
         for i, v in enumerate(versoes):
             r = v["registro"]
-            linhas.append(dict(cod=cod, nome=ultimo.nome, uf=ultimo.uf, regiao=ultimo.regiao, lat=r.lat, lon=r.lon,
+            linhas.append(dict(station_code=station_code, name=ultimo["name"], state=ultimo.state, region=ultimo.region, lat=r.lat, lon=r.lon,
                                alt=r.alt, founded_on=ultimo.founded_on, first_year=int(v["first_year"]),
                                last_year=int(v["last_year"]), atual=i == len(versoes) - 1))
-    dimensao = pd.DataFrame(linhas).sort_values(["cod", "first_year"]).reset_index(drop=True)
-    dimensao.insert(0, "station_sk", [station_key(c, a) for c, a in zip(dimensao.cod, dimensao.first_year)])
+    dimensao = pd.DataFrame(linhas).sort_values(["station_code", "first_year"]).reset_index(drop=True)
+    dimensao.insert(0, "station_sk", [station_key(c, a) for c, a in zip(dimensao.station_code, dimensao.first_year)])
     return dimensao

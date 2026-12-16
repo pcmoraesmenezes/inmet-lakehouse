@@ -3,79 +3,79 @@
 -- {escopo} limita a MG ou deixa o Brasil. Radiação acima de 5000 kJ/m2 por hora não conta,
 -- porque passa do limite no topo da atmosfera.
 
--- Q1: As 20 estações com maior radiação média em um ano | consumidor: analista de recurso
-SELECT e.cod, e.nome, e.uf,
+-- Q1: As 20 estações com maior radiação média em um year | consumidor: analista de recurso
+SELECT e.station_code, e.name, e.state,
        AVG(CASE WHEN m.radiation_kj_m2 <= 5000 THEN m.radiation_kj_m2 END) AS radiacao_media_kjm2
 FROM {origem}
-WHERE m.observed_at_utc >= '{ano}-01-01' AND m.observed_at_utc < '{ano_seguinte}-01-01' {escopo}
-GROUP BY e.cod, e.nome, e.uf
+WHERE m.observed_at_utc >= '{year}-01-01' AND m.observed_at_utc < '{ano_seguinte}-01-01' {escopo}
+GROUP BY e.station_code, e.name, e.state
 ORDER BY radiacao_media_kjm2 DESC
 LIMIT 20;
 
--- Q2: Vento médio por estação e mês, em um ano | consumidor: analista de recurso
-SELECT e.cod, EXTRACT(MONTH FROM m.observed_at_utc) AS mes, AVG(m.wind_speed_ms) AS vento_medio_ms
+-- Q2: Vento médio por estação e mês, em um year | consumidor: analista de recurso
+SELECT e.station_code, EXTRACT(MONTH FROM m.observed_at_utc) AS mes, AVG(m.wind_speed_ms) AS vento_medio_ms
 FROM {origem}
-WHERE m.observed_at_utc >= '{ano}-01-01' AND m.observed_at_utc < '{ano_seguinte}-01-01' {escopo}
-GROUP BY e.cod, EXTRACT(MONTH FROM m.observed_at_utc)
-ORDER BY e.cod, mes;
+WHERE m.observed_at_utc >= '{year}-01-01' AND m.observed_at_utc < '{ano_seguinte}-01-01' {escopo}
+GROUP BY e.station_code, EXTRACT(MONTH FROM m.observed_at_utc)
+ORDER BY e.station_code, mes;
 
 -- Q3: Radiação e vento médios por estação e dia, em 30 dias | consumidor: analista de recurso
-SELECT e.cod, CAST(m.observed_at_utc AS DATE) AS dia,
+SELECT e.station_code, CAST(m.observed_at_utc AS DATE) AS dia,
        AVG(CASE WHEN m.radiation_kj_m2 <= 5000 THEN m.radiation_kj_m2 END) AS radiacao_media_kjm2,
        AVG(m.wind_speed_ms) AS vento_medio_ms
 FROM {origem}
-WHERE m.observed_at_utc >= '{ano}-06-01' AND m.observed_at_utc < '{ano}-07-01' {escopo}
-GROUP BY e.cod, CAST(m.observed_at_utc AS DATE)
-ORDER BY e.cod, dia;
+WHERE m.observed_at_utc >= '{year}-06-01' AND m.observed_at_utc < '{year}-07-01' {escopo}
+GROUP BY e.station_code, CAST(m.observed_at_utc AS DATE)
+ORDER BY e.station_code, dia;
 
 -- Q4: Série horária de uma estação em um mês | consumidor: analista de recurso
 SELECT m.observed_at_utc,
        CASE WHEN m.radiation_kj_m2 <= 5000 THEN m.radiation_kj_m2 END AS radiation_kj_m2,
        m.wind_speed_ms, m.air_temp_c
 FROM {origem}
-WHERE e.cod = '{estacao}' AND m.observed_at_utc >= '{ano}-06-01' AND m.observed_at_utc < '{ano}-07-01'
+WHERE e.station_code = '{estacao}' AND m.observed_at_utc >= '{year}-06-01' AND m.observed_at_utc < '{year}-07-01'
 ORDER BY m.observed_at_utc;
 
 -- Q5: Relatório de um mês por UF, com estações, horas com vento, radiação e vento médios | consumidor: operações e finanças
-SELECT e.uf, COUNT(DISTINCT e.cod) AS estacoes, COUNT(m.wind_speed_ms) AS horas_com_vento,
+SELECT e.state, COUNT(DISTINCT e.station_code) AS estacoes, COUNT(m.wind_speed_ms) AS horas_com_vento,
        AVG(CASE WHEN m.radiation_kj_m2 <= 5000 THEN m.radiation_kj_m2 END) AS radiacao_media_kjm2,
        AVG(m.wind_speed_ms) AS vento_medio_ms
 FROM {origem}
-WHERE m.observed_at_utc >= '{ano}-06-01' AND m.observed_at_utc < '{ano}-07-01' {escopo}
-GROUP BY e.uf
-ORDER BY e.uf;
+WHERE m.observed_at_utc >= '{year}-06-01' AND m.observed_at_utc < '{year}-07-01' {escopo}
+GROUP BY e.state
+ORDER BY e.state;
 
--- Q6: Horas com medida de vento e de radiação por estação e mês, em um ano | consumidor: operações e finanças
-SELECT e.cod, EXTRACT(MONTH FROM m.observed_at_utc) AS mes,
+-- Q6: Horas com medida de vento e de radiação por estação e mês, em um year | consumidor: operações e finanças
+SELECT e.station_code, EXTRACT(MONTH FROM m.observed_at_utc) AS mes,
        COUNT(m.wind_speed_ms) AS horas_com_vento,
        COUNT(CASE WHEN m.radiation_kj_m2 <= 5000 THEN 1 END) AS horas_com_radiacao
 FROM {origem}
-WHERE m.observed_at_utc >= '{ano}-01-01' AND m.observed_at_utc < '{ano_seguinte}-01-01' {escopo}
-GROUP BY e.cod, EXTRACT(MONTH FROM m.observed_at_utc)
-ORDER BY e.cod, mes;
+WHERE m.observed_at_utc >= '{year}-01-01' AND m.observed_at_utc < '{ano_seguinte}-01-01' {escopo}
+GROUP BY e.station_code, EXTRACT(MONTH FROM m.observed_at_utc)
+ORDER BY e.station_code, mes;
 
--- Q7: Tabela de atributos diária por estação, em um ano | consumidor: ciência de dados
-SELECT e.cod, CAST(m.observed_at_utc AS DATE) AS dia,
+-- Q7: Tabela de atributos diária por estação, em um year | consumidor: ciência de dados
+SELECT e.station_code, CAST(m.observed_at_utc AS DATE) AS dia,
        AVG(CASE WHEN m.radiation_kj_m2 <= 5000 THEN m.radiation_kj_m2 END) AS radiacao_media,
        MAX(CASE WHEN m.radiation_kj_m2 <= 5000 THEN m.radiation_kj_m2 END) AS radiacao_max,
        MIN(CASE WHEN m.radiation_kj_m2 <= 5000 THEN m.radiation_kj_m2 END) AS radiacao_min,
        AVG(m.wind_speed_ms) AS vento_medio, MAX(m.wind_speed_ms) AS vento_max, MIN(m.wind_speed_ms) AS vento_min,
        AVG(m.air_temp_c) AS temp_media, MAX(m.air_temp_c) AS temp_max, MIN(m.air_temp_c) AS temp_min
 FROM {origem}
-WHERE m.observed_at_utc >= '{ano}-01-01' AND m.observed_at_utc < '{ano_seguinte}-01-01' {escopo}
-GROUP BY e.cod, CAST(m.observed_at_utc AS DATE)
-ORDER BY e.cod, dia;
+WHERE m.observed_at_utc >= '{year}-01-01' AND m.observed_at_utc < '{ano_seguinte}-01-01' {escopo}
+GROUP BY e.station_code, CAST(m.observed_at_utc AS DATE)
+ORDER BY e.station_code, dia;
 
 -- Q8: Anomalia da radiação média mensal de cada estação contra o mesmo mês nos outros anos | consumidor: ciência de dados
 WITH mensal AS (
-    SELECT e.cod, EXTRACT(YEAR FROM m.observed_at_utc) AS ano, EXTRACT(MONTH FROM m.observed_at_utc) AS mes,
+    SELECT e.station_code, EXTRACT(YEAR FROM m.observed_at_utc) AS year, EXTRACT(MONTH FROM m.observed_at_utc) AS mes,
            AVG(CASE WHEN m.radiation_kj_m2 <= 5000 THEN m.radiation_kj_m2 END) AS radiacao_media
     FROM {origem}
     WHERE 1 = 1 {escopo}
-    GROUP BY e.cod, EXTRACT(YEAR FROM m.observed_at_utc), EXTRACT(MONTH FROM m.observed_at_utc)
+    GROUP BY e.station_code, EXTRACT(YEAR FROM m.observed_at_utc), EXTRACT(MONTH FROM m.observed_at_utc)
 )
-SELECT cod, ano, mes, radiacao_media,
-       radiacao_media - (SUM(radiacao_media) OVER (PARTITION BY cod, mes) - radiacao_media)
-           / NULLIF(COUNT(radiacao_media) OVER (PARTITION BY cod, mes) - 1, 0) AS anomalia
+SELECT station_code, year, mes, radiacao_media,
+       radiacao_media - (SUM(radiacao_media) OVER (PARTITION BY station_code, mes) - radiacao_media)
+           / NULLIF(COUNT(radiacao_media) OVER (PARTITION BY station_code, mes) - 1, 0) AS anomalia
 FROM mensal
-ORDER BY cod, ano, mes;
+ORDER BY station_code, year, mes;

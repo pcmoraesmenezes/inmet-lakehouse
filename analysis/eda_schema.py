@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 MG_CSV_DIR = ROOT / "work" / "csv_mg"
 SAIDA = ROOT / "work" / "eda_schema.json"
-NOME = re.compile(r"INMET_\w+_MG_(?P<cod>[A-Z]\d+)_.+_(?P<ini>\d\d-\d\d-\d{4})_A_(?P<fim>\d\d-\d\d-\d{4})\.CSV", re.I)
+NOME = re.compile(r"INMET_\w+_MG_(?P<station_code>[A-Z]\d+)_.+_(?P<ini>\d\d-\d\d-\d{4})_A_(?P<fim>\d\d-\d\d-\d{4})\.CSV", re.I)
 DATA_ISO = re.compile(r"\d{4}-\d\d-\d\d")
 DATA_BARRA = re.compile(r"\d{4}/\d\d/\d\d")
 HORA_DOIS_PONTOS = re.compile(r"\d\d:\d\d")
@@ -45,7 +45,7 @@ def chave_normalizada(data: str, hora: str) -> str:
     return data.replace("/", "-") + " " + hora.replace(":", "").replace(" UTC", "")
 
 
-def ler_arquivo(caminho: Path, ano: int) -> dict:
+def ler_arquivo(caminho: Path, year: int) -> dict:
     bruto = caminho.read_bytes()
     try:
         texto, codificacao = bruto.decode("utf-8"), "utf-8"
@@ -59,7 +59,7 @@ def ler_arquivo(caminho: Path, ano: int) -> dict:
     m = NOME.fullmatch(caminho.name)
     campos_meta = {sem_acento(k).strip(): v.strip() for k, v in meta}
     registro = {
-        "ano": ano, "arquivo": caminho.name, "cod": m["cod"], "codificacao": codificacao,
+        "year": year, "arquivo": caminho.name, "station_code": m["station_code"], "codificacao": codificacao,
         "crlf": b"\r\n" in bruto, "tamanho_meta": idx, "rotulos_meta": [k for k, _ in meta],
         "colunas": cabecalho, "n_colunas": len(cabecalho), "linhas": len(dados),
         "esperadas": dias(m["ini"], m["fim"]) * 24,
@@ -105,12 +105,12 @@ def ler_arquivo(caminho: Path, ano: int) -> dict:
 
 
 def resumo(registros: list[dict]) -> None:
-    anos = sorted({r["ano"] for r in registros})
+    anos = sorted({r["year"] for r in registros})
     print(f"arquivos: {len(registros)}, anos: {anos[0]}-{anos[-1]}\n")
 
     print("1. TABELA (por ano: codificacao, CRLF, linhas de metadados, colunas)")
     for a in anos:
-        rs = [r for r in registros if r["ano"] == a]
+        rs = [r for r in registros if r["year"] == a]
         print(f"  {a}: {dict(Counter(r['codificacao'] for r in rs))} crlf={sum(r['crlf'] for r in rs)}/{len(rs)} "
               f"meta={sorted({r['tamanho_meta'] for r in rs})} colunas={sorted({r['n_colunas'] for r in rs})}")
 
@@ -118,8 +118,8 @@ def resumo(registros: list[dict]) -> None:
     bruta: dict[tuple, set] = defaultdict(set)
     norm: dict[tuple, set] = defaultdict(set)
     for r in registros:
-        bruta[tuple(r["colunas"])].add(r["ano"])
-        norm[tuple(sem_acento(c) for c in r["colunas"])].add(r["ano"])
+        bruta[tuple(r["colunas"])].add(r["year"])
+        norm[tuple(sem_acento(c) for c in r["colunas"])].add(r["year"])
     print(f"  versoes brutas: {len(bruta)}; versoes depois de tirar acento e caixa: {len(norm)}")
     for i, (sig, an) in enumerate(sorted(bruta.items(), key=lambda kv: min(kv[1])), 1):
         print(f"  bruta {i}: anos {sorted(an)}")
@@ -128,18 +128,18 @@ def resumo(registros: list[dict]) -> None:
         if sig != base:
             dif = [(a, b) for a, b in zip(base, sig) if a != b]
             print(f"  normalizada diferente em {sorted(an)}: {dif[:4]}")
-    print("  rotulos de metadados por ano:", {a: sorted({tuple(r['rotulos_meta'][:1] + r['rotulos_meta'][-1:]) for r in registros if r['ano'] == a}) for a in anos[:1] + anos[-1:]})
+    print("  rotulos de metadados por ano:", {a: sorted({tuple(r['rotulos_meta'][:1] + r['rotulos_meta'][-1:]) for r in registros if r['year'] == a}) for a in anos[:1] + anos[-1:]})
 
     print("\n3. FORMATO por ano (data / hora / linhas com ponto decimal)")
     for a in anos:
-        rs = [r for r in registros if r["ano"] == a]
+        rs = [r for r in registros if r["year"] == a]
         d = sum((Counter(r["datas"]) for r in rs), Counter())
         h = sum((Counter(r["horas"]) for r in rs), Counter())
         print(f"  {a}: data {dict(d)} hora {dict(h)} ponto_decimal={sum(r['ponto_decimal'] for r in rs)}")
 
     print("\n4. AUSENTES por ano (% das celulas de medida: vazio / -9999 / texto)")
     for a in anos:
-        c = sum((Counter(r["celulas"]) for r in registros if r["ano"] == a), Counter())
+        c = sum((Counter(r["celulas"]) for r in registros if r["year"] == a), Counter())
         t = sum(c.values())
         print(f"  {a}: vazio {100*c['vazio']/t:5.1f}%  -9999 {100*c['-9999']/t:5.1f}%  texto {100*c['texto']/t:4.2f}%  numero {100*c['numero']/t:5.1f}%")
     tokens = sum((Counter(r["nao_numericos"]) for r in registros), Counter())
@@ -147,12 +147,12 @@ def resumo(registros: list[dict]) -> None:
 
     print("\n5. CHAVE (codigo + data/hora)")
     print(f"  linhas duplicadas pela chave normalizada: {sum(r['duplicadas'] for r in registros)}; linhas desalinhadas: {sum(r['desalinhadas'] for r in registros)}")
-    ruim = [(r["ano"], r["cod"], r["cod_cabecalho"]) for r in registros if r["cod"] != r["cod_cabecalho"]]
+    ruim = [(r["year"], r["station_code"], r["cod_cabecalho"]) for r in registros if r["station_code"] != r["cod_cabecalho"]]
     print(f"  codigo do cabecalho diferente do nome do arquivo: {len(ruim)} {ruim[:5]}")
 
     print("\n6. COBERTURA (linhas contra horas esperadas pelo periodo do nome)")
     for a in anos:
-        rs = [r for r in registros if r["ano"] == a]
+        rs = [r for r in registros if r["year"] == a]
         falta = sum(max(r["esperadas"] - r["linhas"], 0) for r in rs)
         sobra = sum(max(r["linhas"] - r["esperadas"], 0) for r in rs)
         iguais = sum(r["linhas"] == r["esperadas"] for r in rs)
@@ -161,13 +161,13 @@ def resumo(registros: list[dict]) -> None:
     print("\n7. METADADOS DA ESTACAO ao longo dos anos")
     por_cod: dict[str, list[dict]] = defaultdict(list)
     for r in registros:
-        por_cod[r["cod"]].append(r)
+        por_cod[r["station_code"]].append(r)
     for campo in ("alt", "lat", "lon"):
         has_moved = []
-        for cod, rs in por_cod.items():
+        for station_code, rs in por_cod.items():
             vs = [r[campo] for r in rs if r[campo] is not None]
             if len(set(vs)) > 1:
-                has_moved.append((cod, max(vs) - min(vs)))
+                has_moved.append((station_code, max(vs) - min(vs)))
         print(f"  {campo}: {len(has_moved)} de {len(por_cod)} estacoes com mais de um valor; maior variacao {max((d for _, d in has_moved), default=0):.5f}")
 
 

@@ -19,7 +19,7 @@ def estacoes() -> pd.DataFrame:
         for arq in sorted(pasta.glob("*.CSV")):
             _, _, _, _, lat, lon, alt, _ = read_raw(arq)[0]
             nome_do_arquivo = figures.CODE_AND_NAME_IN_FILE.fullmatch(arq.name)
-            linhas.append(dict(arquivo=arq.name, ano=int(pasta.name), cod=nome_do_arquivo["cod"], nome=nome_do_arquivo["nome"],
+            linhas.append(dict(arquivo=arq.name, year=int(pasta.name), station_code=nome_do_arquivo["station_code"], name=nome_do_arquivo["name"],
                                lat=decimal(lat), lon=decimal(lon), alt=decimal(alt)))
     return pd.DataFrame(linhas)
 
@@ -36,7 +36,7 @@ def numerico(coluna: pd.Series) -> pd.Series:
 def agregados() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     ausentes, faixas, temp = [], [], []
     for pasta in sorted(MG_CSV_DIR.iterdir()):
-        ano = int(pasta.name)
+        year = int(pasta.name)
         valores = {c: [] for c in MEASURE_COLUMNS}
         linhas, falta = 0, np.zeros(len(MEASURE_COLUMNS), dtype=int)
         dia, noite, rad_dia, rad_noite = 0, 0, 0, 0
@@ -57,20 +57,20 @@ def agregados() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
             for c in MEASURE_COLUMNS:
                 valores[c].append(numeros[c].dropna().to_numpy())
             t = numeros["c07"]
-            temp.append(dict(arquivo=arq.name, ano=ano, temp_media=t.mean(), cobertura=t.notna().mean()))
+            temp.append(dict(arquivo=arq.name, year=year, temp_media=t.mean(), cobertura=t.notna().mean()))
         for c, f in zip(MEASURE_COLUMNS, falta):
             if c == "c06":
-                ausentes.append(dict(ano=ano, variavel="c06", linhas=dia, ausentes=rad_dia))
-                ausentes.append(dict(ano=ano, variavel="c06n", linhas=noite, ausentes=rad_noite))
+                ausentes.append(dict(year=year, variavel="c06", linhas=dia, ausentes=rad_dia))
+                ausentes.append(dict(year=year, variavel="c06n", linhas=noite, ausentes=rad_noite))
             else:
-                ausentes.append(dict(ano=ano, variavel=c, linhas=linhas, ausentes=int(f)))
+                ausentes.append(dict(year=year, variavel=c, linhas=linhas, ausentes=int(f)))
             v = np.concatenate(valores[c])
             if v.size == 0:
-                print(f"sem nenhum valor valido: {figures.NOMES[c]} em {ano}")
-                faixas.append(dict(ano=ano, variavel=c, minimo=np.nan, p01=np.nan, mediana=np.nan, p99=np.nan, maximo=np.nan))
+                print(f"sem nenhum valor valido: {figures.NOMES[c]} em {year}")
+                faixas.append(dict(year=year, variavel=c, minimo=np.nan, p01=np.nan, mediana=np.nan, p99=np.nan, maximo=np.nan))
                 continue
             p01, mediana, p99 = np.quantile(v, [0.01, 0.5, 0.99])
-            faixas.append(dict(ano=ano, variavel=c, minimo=v.min(), p01=p01, mediana=mediana, p99=p99, maximo=v.max()))
+            faixas.append(dict(year=year, variavel=c, minimo=v.min(), p01=p01, mediana=mediana, p99=p99, maximo=v.max()))
     return pd.DataFrame(ausentes), pd.DataFrame(faixas), pd.DataFrame(temp)
 
 
@@ -78,7 +78,7 @@ def main() -> None:
     SAIDA.mkdir(exist_ok=True)
     est = estacoes()
     ausentes, faixas, temp = agregados()
-    temp = temp.merge(est[["arquivo", "cod", "alt"]], on="arquivo")
+    temp = temp.merge(est[["arquivo", "station_code", "alt"]], on="arquivo")
     print("gabarito, % das celulas sem medida nas 16 medidas fora a radiacao:", figures.gabarito_ausentes(ausentes))
     print("1.", figures.figura_posicoes(est, str(SAIDA / "1_posicoes.png")))
     print("2.", figures.figura_deslocamentos(est, str(SAIDA / "2_deslocamentos.png")))

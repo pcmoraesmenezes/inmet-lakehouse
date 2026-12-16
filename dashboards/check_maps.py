@@ -23,5 +23,5 @@ for mapa in MAPAS:
     print(f"mapa {mapa.arquivo} {resumo_do_mapa([tuple(r) for r in spark.sql(sql).collect()])}")
     medida = medir_consulta(lambda: len(spark.sql(sql).collect()))
     print(f"tempo {mapa.arquivo} p95 {medida['p95_s']} s, {'passa de 10 s' if medida['passa_de_10s'] else 'ate 10 s'}")
-    print(f"-- {mapa.pergunta}\nSELECT nome AS estacao, uf, latitude, longitude, ROUND(valor, 2) AS valor "
+    print(f"-- {mapa.pergunta}\nSELECT name AS estacao, state, latitude, longitude, ROUND(valor, 2) AS valor "
           f"FROM ({sql}) t WHERE valor >= {mapa.suspeito_abaixo_de}\n")

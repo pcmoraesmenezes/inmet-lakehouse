@@ -11,16 +11,16 @@ RADIACAO = 2 + MEASURE_COLUMNS.index("radiation_kj_m2")
 WIND_FIELD = 2 + MEASURE_COLUMNS.index("wind_speed_ms")
 
 
-def ler(ano: int):
-    return transformar(*read_raw(DADOS / f"A502_{ano}.csv"))
+def ler(year: int):
+    return transformar(*read_raw(DADOS / f"A502_{year}.csv"))
 
 
-@pytest.mark.parametrize("ano, radiacao_meia_noite", [(2018, None), (2019, None), (2024, "0")])
-def test_tres_versoes_do_arquivo_viram_os_mesmos_tipos(ano, radiacao_meia_noite):
-    estacao, medicoes = ler(ano)
+@pytest.mark.parametrize("year, radiacao_meia_noite", [(2018, None), (2019, None), (2024, "0")])
+def test_tres_versoes_do_arquivo_viram_os_mesmos_tipos(year, radiacao_meia_noite):
+    estacao, medicoes = ler(year)
     assert estacao[0] == "A502"
     assert estacao[7] == date(2002, 12, 5)
-    assert [m[1] for m in medicoes] == [datetime(ano, 1, 1, h) for h in range(3)]
+    assert [m[1] for m in medicoes] == [datetime(year, 1, 1, h) for h in range(3)]
     assert medicoes[0][RADIACAO] == radiacao_meia_noite
 
 

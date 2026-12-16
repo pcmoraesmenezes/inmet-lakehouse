@@ -23,17 +23,17 @@ LAST_MONTH = (2024, 12)
 
 
 def arquivos() -> list[tuple[str, int, str]]:
-    return [(fonte, ano, f"{PORTAL}{base}_{ano}_{mes:02d}.parquet")
+    return [(fonte, year, f"{PORTAL}{base}_{year}_{mes:02d}.parquet")
             for fonte, (base, primeiro) in SOURCES.items()
-            for ano in range(primeiro[0], LAST_MONTH[0] + 1)
+            for year in range(primeiro[0], LAST_MONTH[0] + 1)
             for mes in range(1, 13)
-            if primeiro <= (ano, mes) <= LAST_MONTH]
+            if primeiro <= (year, mes) <= LAST_MONTH]
 
 
 def main() -> None:
     RAW.mkdir(parents=True, exist_ok=True)
     ja = baixados(MANIFEST)
-    total = sum(download_if_changed(url, RAW, MANIFEST, ja, {"fonte": fonte, "ano": ano}) for fonte, ano, url in arquivos())
+    total = sum(download_if_changed(url, RAW, MANIFEST, ja, {"fonte": fonte, "year": year}) for fonte, year, url in arquivos())
     print(f"baixados nesta execução: {total / 1e6:.1f} MB")
 
 

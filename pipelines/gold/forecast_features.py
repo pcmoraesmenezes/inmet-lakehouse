@@ -25,8 +25,8 @@ def montar():
     # Nada com menos de 24 horas entra: a previsão é feita no fim da véspera.
     mesma_hora = (Window.partitionBy(*UNIDADE, F.hour("observed_at_utc")).orderBy(instante())
                   .rangeBetween(-7 * 24 * HORA, -24 * HORA))
-    return (spark.table(OURO).filter(F.col("ano") >= PRIMEIRO_ANO - 1).select(
-        *UNIDADE, "observed_at_utc", "ano",
+    return (spark.table(OURO).filter(F.col("year") >= PRIMEIRO_ANO - 1).select(
+        *UNIDADE, "observed_at_utc", "year",
         F.col("generation_mw_avg").alias("alvo"),
         F.col("meias_horas_com_limite").alias("limite_no_alvo"),
         F.hour("observed_at_local").alias("hora"),
@@ -38,18 +38,18 @@ def montar():
         atraso("meias_horas_com_limite", 24).alias("limite_24h"),
         atraso("wind_speed_ms", 24).alias("vento_24h"),
         atraso("radiation_kj_m2", 24).alias("radiacao_24h"))
-        .filter((F.col("ano") >= PRIMEIRO_ANO) & F.col("alvo").isNotNull()))
+        .filter((F.col("year") >= PRIMEIRO_ANO) & F.col("alvo").isNotNull()))
 
 
 def main() -> None:
-    montar().write.format("delta").mode("overwrite").option("overwriteSchema", "true").partitionBy("ano").saveAsTable(ATRIBUTOS)
-    (spark.table(ATRIBUTOS).groupBy("tipo", "ano").agg(
+    montar().write.format("delta").mode("overwrite").option("overwriteSchema", "true").partitionBy("year").saveAsTable(ATRIBUTOS)
+    (spark.table(ATRIBUTOS).groupBy("tipo", "year").agg(
         F.count(F.lit(1)).alias("linhas"),
         F.countDistinct("unidade").alias("unidades"),
         F.count("geracao_24h").alias("com_ontem"),
         F.count("vento_24h").alias("com_vento"),
         F.count("radiacao_24h").alias("com_radiacao"))
-     .orderBy("tipo", "ano").show())
+     .orderBy("tipo", "year").show())
 
 
 if __name__ == "__main__":

@@ -26,23 +26,23 @@ def manifesto() -> list[dict]:
 
 def como_texto(registro: dict, tipos: dict[str, list[str]]):
     df = spark.read.parquet(str(RAW / registro["arquivo"]))
-    tipos.setdefault(", ".join(f"{nome} {tipo}" for nome, tipo in df.dtypes), []).append(registro["url"].rsplit("/", 1)[1])
+    tipos.setdefault(", ".join(f"{name} {tipo}" for name, tipo in df.dtypes), []).append(registro["url"].rsplit("/", 1)[1])
     return df.select(*[F.col(c).cast("string").alias(c) for c in df.columns],
-                     F.lit(registro["ano"]).alias("ano"), F.lit(registro["sha256"]).alias("sha256"))
+                     F.lit(registro["year"]).alias("year"), F.lit(registro["sha256"]).alias("sha256"))
 
 
-def load_year(ano: int, registros: list[dict], tipos: dict) -> bool:
+def load_year(year: int, registros: list[dict], tipos: dict) -> bool:
     # Cada arquivo vira texto antes de juntar: a mesma coluna muda de tipo entre um arquivo e outro.
     partes = [como_texto(r, tipos) for r in registros]
     df = reduce(lambda a, b: a.unionByName(b, allowMissingColumns=True), partes)
     esperado = sum(parte.count() for parte in partes)
     escrita = df.write.format("delta").option("mergeSchema", "true")
     if spark.catalog.tableExists(TABELA):
-        escrita.mode("overwrite").option("replaceWhere", f"ano = {ano}").saveAsTable(TABELA)
+        escrita.mode("overwrite").option("replaceWhere", f"year = {year}").saveAsTable(TABELA)
     else:
-        escrita.partitionBy("ano").saveAsTable(TABELA)
-    gravado = spark.table(TABELA).filter(F.col("ano") == ano).count()
-    print(f"{ano}: {gravado} linhas gravadas, {esperado} nos {len(registros)} arquivos, "
+        escrita.partitionBy("year").saveAsTable(TABELA)
+    gravado = spark.table(TABELA).filter(F.col("year") == year).count()
+    print(f"{year}: {gravado} linhas gravadas, {esperado} nos {len(registros)} arquivos, "
           f"{'OK' if gravado == esperado else 'DIVERGE'}")
     return gravado == esperado
 
@@ -51,8 +51,8 @@ def perfil() -> None:
     t = spark.table(TABELA)
     vazio = lambda c: F.col(c).isNull() | (F.trim(c) == "")
     numero = F.expr("try_cast(val_geracao AS double)")
-    print("\npor ano:")
-    (t.groupBy("ano").agg(
+    print("\npor year:")
+    (t.groupBy("year").agg(
         F.count(F.lit(1)).alias("linhas"),
         F.sum((F.col("ceg") == "-").cast("int")).alias("ceg_traco"),
         F.sum(vazio("ceg").cast("int")).alias("ceg_vazio"),
@@ -60,7 +60,7 @@ def perfil() -> None:
         F.sum((~vazio("val_geracao") & numero.isNull()).cast("int")).alias("geracao_nao_numero"),
         F.sum((numero < 0).cast("int")).alias("geracao_negativa"),
         F.min("din_instante").alias("de"), F.max("din_instante").alias("ate"))
-     .orderBy("ano").show(truncate=False))
+     .orderBy("year").show(truncate=False))
     print("por tipo de usina:")
     (t.groupBy("nom_tipousina").agg(F.count(F.lit(1)).alias("linhas"), F.countDistinct("ceg").alias("cegs"),
                                     F.sum((F.col("ceg") == "-").cast("int")).alias("ceg_traco"), F.max(numero).alias("maximo_mwmed"))
@@ -76,8 +76,8 @@ def perfil() -> None:
 
 def main() -> None:
     registros, tipos = manifesto(), {}
-    anos = sorted({r["ano"] for r in registros})
-    resultados = [load_year(a, [r for r in registros if r["ano"] == a], tipos) for a in anos]
+    anos = sorted({r["year"] for r in registros})
+    resultados = [load_year(a, [r for r in registros if r["year"] == a], tipos) for a in anos]
     print("\ntipos de coluna por arquivo:")
     for assinatura, arquivos in tipos.items():
         print(f"{len(arquivos)} arquivo(s), como {arquivos[0]}: {assinatura}")

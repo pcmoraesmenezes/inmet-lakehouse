@@ -11,8 +11,8 @@ A502 = [(2016, -21.2289, 1155.0), (2017, -21.2286, 1160.0), (2019, -21.2289, 116
 
 
 def estacoes(linhas):
-    return pd.DataFrame([dict(cod="A502", nome="BARBACENA", uf="MG", regiao="SE", lat=lat, lon=-43.7669, alt=alt,
-                              founded_on=date(2002, 12, 5), ano=ano) for ano, lat, alt in linhas])
+    return pd.DataFrame([dict(station_code="A502", name="BARBACENA", state="MG", region="SE", lat=lat, lon=-43.7669, alt=alt,
+                              founded_on=date(2002, 12, 5), year=year) for year, lat, alt in linhas])
 
 
 def test_versao_nova_so_quando_posicao_ou_altitude_passam_do_limite():

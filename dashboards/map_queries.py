@@ -37,14 +37,14 @@ MAPAS = (
 )
 
 
-def sql_por_estacao(mapa: Mapa, motor: str, origem: str, ano: int) -> str:
+def sql_por_estacao(mapa: Mapa, motor: str, origem: str, year: int) -> str:
     """Devolve (cod, nome, uf, regiao, latitude, longitude, soma, divisor, valor) das estações com dias suficientes."""
-    estacao = "cod, nome, uf, regiao, latitude, longitude"
+    estacao = "station_code, name, state, region, latitude, longitude"
     latitude, longitude = COORDENADAS[motor]
-    por_dia = (f"SELECT e.cod, e.nome, e.uf, e.regiao, {latitude} AS latitude, {longitude} AS longitude, "
+    por_dia = (f"SELECT e.station_code, e.name, e.state, e.region, {latitude} AS latitude, {longitude} AS longitude, "
                f"{sum_sql(mapa.coluna, motor)} AS soma, COUNT({mapa.coluna}) AS horas FROM {origem} "
-               f"WHERE m.observed_at_utc >= '{ano}-01-01' AND m.observed_at_utc < '{ano + 1}-01-01' "
-               f"GROUP BY e.cod, e.nome, e.uf, e.regiao, {latitude}, {longitude}, CAST(m.observed_at_utc AS DATE) "
+               f"WHERE m.observed_at_utc >= '{year}-01-01' AND m.observed_at_utc < '{year + 1}-01-01' "
+               f"GROUP BY e.station_code, e.name, e.state, e.region, {latitude}, {longitude}, CAST(m.observed_at_utc AS DATE) "
                f"HAVING {mapa.dia_completo}")
     por_estacao = (f"SELECT {estacao}, SUM(soma) AS soma, {mapa.divisor} AS divisor FROM ({por_dia}) d "
                    f"GROUP BY {estacao} HAVING COUNT(*) >= {DIAS_COMPLETOS_MINIMOS}")

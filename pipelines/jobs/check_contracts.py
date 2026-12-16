@@ -20,20 +20,20 @@ ESTACAO_ANO = "workspace.silver.station_year"
 DIM_ESTACAO = "workspace.gold.dim_station"
 
 spark = SparkSession.builder.getOrCreate()
-anos_manifesto = {json.loads(linha)["ano"] for linha in Path(MANIFEST).read_text().splitlines() if linha.strip()}
+anos_manifesto = {json.loads(linha)["year"] for linha in Path(MANIFEST).read_text().splitlines() if linha.strip()}
 
 
 def conferir(tabela: str, contrato: dict) -> list[str]:
     df = spark.table(tabela)
     falhas = []
     atual = {c.name: c.dataType.simpleString() for c in df.schema}
-    esperado = {c["nome"]: c["tipo"] for c in contrato["colunas"]}
+    esperado = {c["name"]: c["tipo"] for c in contrato["colunas"]}
     if atual != esperado:
         falhas.append(f"colunas: só na tabela {sorted(atual.keys() - esperado.keys())}, "
                       f"só no contrato {sorted(esperado.keys() - atual.keys())}, "
                       f"tipo diferente {sorted(n for n in atual.keys() & esperado.keys() if atual[n] != esperado[n])}")
 
-    nao_nulas = [c["nome"] for c in contrato["colunas"] if not c["nulo"] and c["nome"] in atual]
+    nao_nulas = [c["name"] for c in contrato["colunas"] if not c["nulo"] and c["name"] in atual]
     contagem = df.agg(F.count(F.lit(1)).alias("_linhas"),
                       *[F.count(F.when(F.col(n).isNull(), 1)).alias(n) for n in nao_nulas]).first().asDict()
     falhas += [f"{n}: {contagem[n]} nulos" for n in nao_nulas if contagem[n]]
@@ -53,14 +53,14 @@ def conferir(tabela: str, contrato: dict) -> list[str]:
         if acima:
             falhas.append(f"{acima} radiações acima de {regras['radiacao_max_kjm2']}")
     if regras.get("so_estacao_ano_em_uf"):
-        fora = spark.table(ESTACAO_ANO).filter(~F.col("in_state")).select("cod", "ano")
-        na_ouro = (df.join(spark.table(DIM_ESTACAO).select("station_sk", "cod"), "station_sk")
-                   .join(fora, ["cod", "ano"]).count())
+        fora = spark.table(ESTACAO_ANO).filter(~F.col("in_state")).select("station_code", "year")
+        na_ouro = (df.join(spark.table(DIM_ESTACAO).select("station_sk", "station_code"), "station_sk")
+                   .join(fora, ["station_code", "year"]).count())
         if na_ouro:
-            falhas.append(f"{na_ouro} linhas de estação-ano fora da UF")
+            falhas.append(f"{na_ouro} linhas de estação-year fora da UF")
 
     if contrato.get("frescor") == "anos_do_manifesto":
-        anos = {linha.ano for linha in df.select("ano").distinct().collect()}
+        anos = {linha.year for linha in df.select("year").distinct().collect()}
         if anos != anos_manifesto:
             falhas.append(f"frescor: faltam {sorted(anos_manifesto - anos)}, sobram {sorted(anos - anos_manifesto)}")
     return falhas

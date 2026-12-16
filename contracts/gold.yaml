@@ -1,73 +1,73 @@
 camada: ouro
 tabelas:
   workspace.gold.dim_station:
-    descricao: Estação com histórico de posição e altitude (tipo 2), só estações-ano dentro da própria UF.
+    descricao: Estação com histórico de posição e altitude (tipo 2), só estações-year dentro da própria UF.
     grao: uma linha por versão da estação
     chave: [station_sk]
     colunas:
-      - {nome: station_sk, tipo: bigint, nulo: false}
-      - {nome: cod, tipo: string, nulo: false}
-      - {nome: nome, tipo: string, nulo: false}
-      - {nome: uf, tipo: string, nulo: false}
-      - {nome: regiao, tipo: string, nulo: false}
-      - {nome: lat, tipo: double, nulo: false, unidade: "graus"}
-      - {nome: lon, tipo: double, nulo: false, unidade: "graus"}
-      - {nome: alt, tipo: double, nulo: true, unidade: "m"}
-      - {nome: founded_on, tipo: date, nulo: false}
-      - {nome: first_year, tipo: int, nulo: false}
-      - {nome: last_year, tipo: int, nulo: false}
-      - {nome: atual, tipo: boolean, nulo: false}
+      - {name: station_sk, tipo: bigint, nulo: false}
+      - {name: station_code, tipo: string, nulo: false}
+      - {name: name, tipo: string, nulo: false}
+      - {name: state, tipo: string, nulo: false}
+      - {name: region, tipo: string, nulo: false}
+      - {name: lat, tipo: double, nulo: false, unidade: "graus"}
+      - {name: lon, tipo: double, nulo: false, unidade: "graus"}
+      - {name: alt, tipo: double, nulo: true, unidade: "m"}
+      - {name: founded_on, tipo: date, nulo: false}
+      - {name: first_year, tipo: int, nulo: false}
+      - {name: last_year, tipo: int, nulo: false}
+      - {name: atual, tipo: boolean, nulo: false}
   workspace.gold.dim_date:
-    descricao: Calendário de todos os dias do primeiro ao último ano da prata.
+    descricao: Calendário de todos os dias do primeiro ao último year da prata.
     grao: uma linha por dia
     chave: [date_sk]
     colunas:
-      - {nome: date_sk, tipo: int, nulo: false}
-      - {nome: data, tipo: date, nulo: false}
-      - {nome: ano, tipo: int, nulo: false}
-      - {nome: quarter, tipo: int, nulo: false}
-      - {nome: mes, tipo: int, nulo: false}
-      - {nome: dia, tipo: int, nulo: false}
-      - {nome: day_of_week, tipo: string, nulo: false}
-      - {nome: is_weekend, tipo: boolean, nulo: false}
+      - {name: date_sk, tipo: int, nulo: false}
+      - {name: data, tipo: date, nulo: false}
+      - {name: year, tipo: int, nulo: false}
+      - {name: quarter, tipo: int, nulo: false}
+      - {name: mes, tipo: int, nulo: false}
+      - {name: dia, tipo: int, nulo: false}
+      - {name: day_of_week, tipo: string, nulo: false}
+      - {name: is_weekend, tipo: boolean, nulo: false}
   workspace.gold.dim_hour:
     descricao: As 24 horas do dia em UTC e na hora local (UTC menos 3), com o período do dia.
     grao: uma linha por hora
     chave: [hour_utc]
     colunas:
-      - {nome: hour_utc, tipo: int, nulo: false}
-      - {nome: hour_local, tipo: int, nulo: false}
-      - {nome: periodo, tipo: string, nulo: false}
+      - {name: hour_utc, tipo: int, nulo: false}
+      - {name: hour_local, tipo: int, nulo: false}
+      - {name: periodo, tipo: string, nulo: false}
   workspace.gold.fact_measurement_hourly:
-    descricao: Medições horárias ligadas à versão da estação vigente no ano.
+    descricao: Medições horárias ligadas à versão da estação vigente no year.
     grao: uma linha por estação e hora
     chave: [station_sk, observed_at_utc]
-    particao: ano
+    particao: year
     frescor: anos_do_manifesto
     regras:
       alguma_medida: true
       radiacao_max_kjm2: 5000
       so_estacao_ano_em_uf: true
     colunas:
-      - {nome: station_sk, tipo: bigint, nulo: false}
-      - {nome: date_sk, tipo: int, nulo: false}
-      - {nome: hour_utc, tipo: int, nulo: false}
-      - {nome: observed_at_utc, tipo: timestamp, nulo: false}
-      - {nome: precip_mm, tipo: double, nulo: true, unidade: "mm"}
-      - {nome: pressure_mb, tipo: double, nulo: true, unidade: "mB"}
-      - {nome: pressure_max_mb, tipo: double, nulo: true, unidade: "mB"}
-      - {nome: pressure_min_mb, tipo: double, nulo: true, unidade: "mB"}
-      - {nome: radiation_kj_m2, tipo: double, nulo: true, unidade: "kJ/m2"}
-      - {nome: air_temp_c, tipo: double, nulo: true, unidade: "°C"}
-      - {nome: dew_point_c, tipo: double, nulo: true, unidade: "°C"}
-      - {nome: temp_max_c, tipo: double, nulo: true, unidade: "°C"}
-      - {nome: temp_min_c, tipo: double, nulo: true, unidade: "°C"}
-      - {nome: dew_point_max_c, tipo: double, nulo: true, unidade: "°C"}
-      - {nome: dew_point_min_c, tipo: double, nulo: true, unidade: "°C"}
-      - {nome: humidity_max_pct, tipo: double, nulo: true, unidade: "%"}
-      - {nome: humidity_min_pct, tipo: double, nulo: true, unidade: "%"}
-      - {nome: humidity_pct, tipo: double, nulo: true, unidade: "%"}
-      - {nome: wind_direction_deg, tipo: double, nulo: true, unidade: "graus"}
-      - {nome: wind_gust_ms, tipo: double, nulo: true, unidade: "m/s"}
-      - {nome: wind_speed_ms, tipo: double, nulo: true, unidade: "m/s"}
-      - {nome: ano, tipo: int, nulo: false}
+      - {name: station_sk, tipo: bigint, nulo: false}
+      - {name: date_sk, tipo: int, nulo: false}
+      - {name: hour_utc, tipo: int, nulo: false}
+      - {name: observed_at_utc, tipo: timestamp, nulo: false}
+      - {name: precip_mm, tipo: double, nulo: true, unidade: "mm"}
+      - {name: pressure_mb, tipo: double, nulo: true, unidade: "mB"}
+      - {name: pressure_max_mb, tipo: double, nulo: true, unidade: "mB"}
+      - {name: pressure_min_mb, tipo: double, nulo: true, unidade: "mB"}
+      - {name: radiation_kj_m2, tipo: double, nulo: true, unidade: "kJ/m2"}
+      - {name: air_temp_c, tipo: double, nulo: true, unidade: "°C"}
+      - {name: dew_point_c, tipo: double, nulo: true, unidade: "°C"}
+      - {name: temp_max_c, tipo: double, nulo: true, unidade: "°C"}
+      - {name: temp_min_c, tipo: double, nulo: true, unidade: "°C"}
+      - {name: dew_point_max_c, tipo: double, nulo: true, unidade: "°C"}
+      - {name: dew_point_min_c, tipo: double, nulo: true, unidade: "°C"}
+      - {name: humidity_max_pct, tipo: double, nulo: true, unidade: "%"}
+      - {name: humidity_min_pct, tipo: double, nulo: true, unidade: "%"}
+      - {name: humidity_pct, tipo: double, nulo: true, unidade: "%"}
+      - {name: wind_direction_deg, tipo: double, nulo: true, unidade: "graus"}
+      - {name: wind_gust_ms, tipo: double, nulo: true, unidade: "m/s"}
+      - {name: wind_speed_ms, tipo: double, nulo: true, unidade: "m/s"}
+      - {name: year, tipo: int, nulo: false}

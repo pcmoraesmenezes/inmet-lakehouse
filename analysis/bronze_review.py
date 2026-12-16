@@ -23,14 +23,14 @@ def numero(coluna: str) -> str:
 
 
 def dados() -> "pyspark.sql.DataFrame":
-    return spark.table(TABELA).filter((F.col("uf") == "MG") & DATA_LINE)
+    return spark.table(TABELA).filter((F.col("state") == "MG") & DATA_LINE)
 
 
 def estacoes() -> pd.DataFrame:
-    def do_cabecalho(prefixo: str, nome: str):
-        return F.max(F.when(F.col("c00").startswith(prefixo), F.col("c01"))).alias(nome)
+    def do_cabecalho(prefixo: str, name: str):
+        return F.max(F.when(F.col("c00").startswith(prefixo), F.col("c01"))).alias(name)
 
-    df = (spark.table(TABELA).filter((F.col("uf") == "MG") & ~DATA_LINE).groupBy("arquivo", "ano")
+    df = (spark.table(TABELA).filter((F.col("state") == "MG") & ~DATA_LINE).groupBy("arquivo", "year")
           .agg(do_cabecalho("LATITUDE", "lat"), do_cabecalho("LONGITUDE", "lon"), do_cabecalho("ALTITUDE", "alt"))
           .toPandas())
     for coluna in ("lat", "lon", "alt"):
@@ -46,20 +46,20 @@ def ausentes() -> pd.DataFrame:
     def sem_medida(coluna: str):
         return F.coalesce(F.col(coluna), F.lit("")).isin("", "-9999")
 
-    def conta(condicao, nome: str):
-        return F.sum(F.when(condicao, 1).otherwise(0)).alias(nome)
+    def conta(condicao, name: str):
+        return F.sum(F.when(condicao, 1).otherwise(0)).alias(name)
 
     expressoes = [F.count(F.lit(1)).alias("linhas"), conta(de_dia, "dia"), conta(de_noite, "noite"),
                   conta(de_dia & sem_medida("c06"), "rad_dia"), conta(de_noite & sem_medida("c06"), "rad_noite")]
     expressoes += [conta(sem_medida(c), c) for c in figures.MEDIDAS]
     linhas = []
-    for r in base.groupBy("ano").agg(*expressoes).toPandas().to_dict("records"):
+    for r in base.groupBy("year").agg(*expressoes).toPandas().to_dict("records"):
         for c in figures.MEDIDAS:
             if c == "c06":
-                linhas.append(dict(ano=r["ano"], variavel="c06", linhas=r["dia"], ausentes=r["rad_dia"]))
-                linhas.append(dict(ano=r["ano"], variavel="c06n", linhas=r["noite"], ausentes=r["rad_noite"]))
+                linhas.append(dict(year=r["year"], variavel="c06", linhas=r["dia"], ausentes=r["rad_dia"]))
+                linhas.append(dict(year=r["year"], variavel="c06n", linhas=r["noite"], ausentes=r["rad_noite"]))
             else:
-                linhas.append(dict(ano=r["ano"], variavel=c, linhas=r["linhas"], ausentes=r[c]))
+                linhas.append(dict(year=r["year"], variavel=c, linhas=r["linhas"], ausentes=r[c]))
     return pd.DataFrame(linhas)
 
 
@@ -70,27 +70,27 @@ def faixas() -> pd.DataFrame:
         expressoes += [F.expr(f"min({n})").alias(f"{c}_min"), F.expr(f"max({n})").alias(f"{c}_max"),
                        F.expr(f"percentile_approx({n}, array(0.01, 0.5, 0.99))").alias(f"{c}_q")]
     linhas = []
-    for r in dados().groupBy("ano").agg(*expressoes).toPandas().to_dict("records"):
+    for r in dados().groupBy("year").agg(*expressoes).toPandas().to_dict("records"):
         for c in figures.MEDIDAS:
             q = r[f"{c}_q"]
             p01, mediana, p99 = (q[0], q[1], q[2]) if q is not None and len(q) == 3 else (float("nan"),) * 3
-            linhas.append(dict(ano=r["ano"], variavel=c, minimo=r[f"{c}_min"], p01=p01, mediana=mediana,
+            linhas.append(dict(year=r["year"], variavel=c, minimo=r[f"{c}_min"], p01=p01, mediana=mediana,
                                p99=p99, maximo=r[f"{c}_max"]))
     return pd.DataFrame(linhas)
 
 
 def temperatura(est: pd.DataFrame) -> pd.DataFrame:
     n = numero("c07")
-    df = (dados().filter(F.col("ano") == int(est.ano.max())).groupBy("arquivo", "ano")
+    df = (dados().filter(F.col("year") == int(est.year.max())).groupBy("arquivo", "year")
           .agg(F.expr(f"avg({n})").alias("temp_media"), F.expr(f"count({n}) / count(1)").alias("cobertura"))
           .toPandas())
-    return df.merge(est[["arquivo", "cod", "alt"]], on="arquivo")
+    return df.merge(est[["arquivo", "station_code", "alt"]], on="arquivo")
 
 
 def ficha(est: pd.DataFrame) -> None:
-    total = spark.table(TABELA).filter(F.col("uf") == "MG").count()
-    print(f"bronze: {figures.milhar(total)} linhas, {est.arquivo.nunique()} arquivos de estação e ano, "
-          f"{est.cod.nunique()} estações, {int(est.ano.min())} a {int(est.ano.max())}")
+    total = spark.table(TABELA).filter(F.col("state") == "MG").count()
+    print(f"bronze: {figures.milhar(total)} linhas, {est.arquivo.nunique()} arquivos de estação e year, "
+          f"{est.station_code.nunique()} estações, {int(est.year.min())} a {int(est.year.max())}")
 
 
 def main(degraus: list[int]) -> None:
@@ -98,8 +98,8 @@ def main(degraus: list[int]) -> None:
     est = estacoes()
     ficha(est)
 
-    def arquivo(nome: str) -> str:
-        return str(SAIDA / nome)
+    def arquivo(name: str) -> str:
+        return str(SAIDA / name)
 
     if 1 in degraus:
         print("1.", figures.figura_posicoes(est, arquivo("1_posicoes.png")))

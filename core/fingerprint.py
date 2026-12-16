@@ -11,19 +11,19 @@ from core.transform import MEASURE_COLUMNS
 ONE_DECIMAL = Decimal("0.1")
 
 
-def linha(cod: str, ano: int, linhas: int, somas: list) -> str:
+def linha(station_code: str, year: int, linhas: int, somas: list) -> str:
     texto = [format(Decimal(s).quantize(ONE_DECIMAL), "f") if s is not None else "" for s in somas]
-    return "|".join([cod, str(ano), str(linhas), *texto])
+    return "|".join([station_code, str(year), str(linhas), *texto])
 
 
 def resumo(registros: list[tuple]) -> dict[int, str]:
     """Recebe (cod, ano, linhas, *somas) e devolve, por ano, 'estações linhas md5'."""
     por_ano: dict[int, list[str]] = {}
-    for cod, ano, n, *somas in registros:
-        por_ano.setdefault(int(ano), []).append(linha(cod, int(ano), n, somas))
-    return {ano: f"{len(ls)} {sum(int(l.split('|')[2]) for l in ls)} "
+    for station_code, year, n, *somas in registros:
+        por_ano.setdefault(int(year), []).append(linha(station_code, int(year), n, somas))
+    return {year: f"{len(ls)} {sum(int(l.split('|')[2]) for l in ls)} "
                  f"{hashlib.md5(chr(10).join(sorted(ls)).encode()).hexdigest()}"
-            for ano, ls in sorted(por_ano.items())}
+            for year, ls in sorted(por_ano.items())}
 
 
 def sum_sql(coluna: str, motor: str) -> str:

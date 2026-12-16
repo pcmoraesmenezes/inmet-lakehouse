@@ -58,27 +58,27 @@ def ler(consulta: str) -> pd.DataFrame:
 
 
 def main() -> None:
-    medicoes = ler("SELECT cod, observed_at_utc, wind_speed_ms, radiation_kj_m2 FROM dw.medicao "
+    medicoes = ler("SELECT station_code, observed_at_utc, wind_speed_ms, radiation_kj_m2 FROM dw.medicao "
                    f"WHERE observed_at_utc >= '{ANO}-01-01' AND observed_at_utc < '{ANO + 1}-01-01'")
     medicoes["observed_at_utc"] = pd.to_datetime(medicoes.observed_at_utc)
-    locais = ler("SELECT cod, latitude AS lat, longitude AS lon FROM dw.estacao").set_index("cod")
+    locais = ler("SELECT station_code, latitude AS lat, longitude AS lon FROM dw.estacao").set_index("station_code")
 
-    resultado = {"ano": ANO}
+    resultado = {"year": ANO}
     # Radiacao so de dia: a noite zerada faria todo par parecer igual.
     radiacao = medicoes.radiation_kj_m2.where((medicoes.radiation_kj_m2 > 0) & (medicoes.radiation_kj_m2 <= 5000))
-    for nome, valores, horas_do_dia in (("vento", medicoes.wind_speed_ms, 18), ("radiacao", radiacao, 10)):
+    for name, valores, horas_do_dia in (("vento", medicoes.wind_speed_ms, 18), ("radiacao", radiacao, 10)):
         quadro = (medicoes.assign(valor=valores)
-                  .pivot(index="observed_at_utc", columns="cod", values="valor").astype("float32"))
+                  .pivot(index="observed_at_utc", columns="station_code", values="valor").astype("float32"))
         quadro = quadro.loc[:, quadro.count() >= HORAS_EM_COMUM]
         quadro = quadro[quadro.columns.intersection(locais.index)]
-        resultado[nome] = {
+        resultado[name] = {
             "estacoes": int(quadro.shape[1]),
             "hora": por_faixa(sem_ciclo(quadro).corr(min_periods=HORAS_EM_COMUM), locais),
             "dia": por_faixa(por_dia(quadro, horas_do_dia).corr(min_periods=DIAS_EM_COMUM), locais),
         }
         for escala in ("hora", "dia"):
-            print(f"{nome}, correlação por {escala}, {resultado[nome]['estacoes']} estações")
-            print(pd.DataFrame(resultado[nome][escala]).to_string(index=False), flush=True)
+            print(f"{name}, correlação por {escala}, {resultado[name]['estacoes']} estações")
+            print(pd.DataFrame(resultado[name][escala]).to_string(index=False), flush=True)
     SAIDA.write_text(json.dumps(resultado, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 

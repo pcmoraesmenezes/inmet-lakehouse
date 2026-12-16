@@ -8,7 +8,7 @@ from pathlib import Path
 
 RAW = Path("/Volumes/workspace/inmet/raw")
 MANIFEST = RAW / "manifest.jsonl"
-URL = "https://portal.inmet.gov.br/uploads/dadoshistoricos/{ano}.zip"
+URL = "https://portal.inmet.gov.br/uploads/dadoshistoricos/{year}.zip"
 CHUNK = 1 << 20
 
 
@@ -29,10 +29,10 @@ def transferir(url: str, destino: Path) -> dict:
     return {"url": url, "bytes": tamanho, "sha256": sha.hexdigest(), "last_modified": ultima_mod}
 
 
-def baixar(ano: int) -> dict:
+def baixar(year: int) -> dict:
     agora = datetime.now(timezone.utc)
-    destino = RAW / "zips" / str(ano) / f"{agora:%Y%m%dT%H%M%SZ}.zip"
-    return {"ano": ano, **transferir(URL.format(ano=ano), destino), "arquivo": str(destino.relative_to(RAW)),
+    destino = RAW / "zips" / str(year) / f"{agora:%Y%m%dT%H%M%SZ}.zip"
+    return {"year": year, **transferir(URL.format(year=year), destino), "arquivo": str(destino.relative_to(RAW)),
             "baixado_em": agora.isoformat(timespec="seconds")}
 
 
@@ -45,10 +45,10 @@ def registrar(manifesto: Path, registro: dict) -> None:
 
 def main(anos: list[int]) -> None:
     RAW.mkdir(exist_ok=True)
-    for ano in anos:
-        registro = baixar(ano)
+    for year in anos:
+        registro = baixar(year)
         registrar(MANIFEST, registro)
-        print(f"{ano}: {registro['bytes']} bytes, sha256 {registro['sha256'][:16]}, Last-Modified {registro['last_modified']}")
+        print(f"{year}: {registro['bytes']} bytes, sha256 {registro['sha256'][:16]}, Last-Modified {registro['last_modified']}")
 
 
 if __name__ == "__main__":

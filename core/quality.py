@@ -29,5 +29,5 @@ def in_range_rule(coluna: str) -> str:
     return f"{coluna} IS NULL OR {coluna} BETWEEN {minimo} AND {maximo}"
 
 
-RULES = {"sem_codigo": "cod IS NOT NULL AND cod <> ''",
+RULES = {"sem_codigo": "station_code IS NOT NULL AND station_code <> ''",
           **{f"faixa_{coluna}": in_range_rule(coluna) for coluna in MEASURE_COLUMNS}}

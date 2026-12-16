@@ -51,17 +51,17 @@ def formatar(tempos: list[float]) -> str:
 
 
 def reprocessar_estacao(station_sk: int) -> int:
-    spark.sql(f"DELETE FROM {COPIA} WHERE station_sk = {station_sk} AND ano = {ANO}")
-    novas = spark.sql(f"SELECT * FROM {FATO} WHERE station_sk = {station_sk} AND ano = {ANO}")
+    spark.sql(f"DELETE FROM {COPIA} WHERE station_sk = {station_sk} AND year = {ANO}")
+    novas = spark.sql(f"SELECT * FROM {FATO} WHERE station_sk = {station_sk} AND year = {ANO}")
     novas.write.format("delta").mode("append").saveAsTable(COPIA)
     return novas.count()
 
 
 def reprocessar_ano() -> int:
     """A menor unidade do pipeline de verdade: um ano inteiro, trocado por replaceWhere."""
-    ano = spark.table(FATO).filter(F.col("ano") == ANO)
-    ano.write.format("delta").mode("overwrite").option("replaceWhere", f"ano = {ANO}").saveAsTable(COPIA)
-    return ano.count()
+    year = spark.table(FATO).filter(F.col("year") == ANO)
+    year.write.format("delta").mode("overwrite").option("replaceWhere", f"year = {ANO}").saveAsTable(COPIA)
+    return year.count()
 
 
 def troca_de_tipo_com_leitor(station_sk: int) -> None:
@@ -83,9 +83,9 @@ def troca_de_tipo_com_leitor(station_sk: int) -> None:
 
 
 def main() -> None:
-    sk = spark.sql(f"SELECT station_sk FROM {DIM_ESTACAO} WHERE cod = '{ESTACAO}' AND {ANO} BETWEEN first_year AND last_year").first().station_sk
+    sk = spark.sql(f"SELECT station_sk FROM {DIM_ESTACAO} WHERE station_code = '{ESTACAO}' AND {ANO} BETWEEN first_year AND last_year").first().station_sk
     linhas = spark.table(FATO).count()
-    print(f"fato: {linhas} linhas, {tamanho(FATO)}, ano {ANO}, estacao {ESTACAO} (station_sk {sk}), dia {DIA}")
+    print(f"fato: {linhas} linhas, {tamanho(FATO)}, year {ANO}, estacao {ESTACAO} (station_sk {sk}), dia {DIA}")
 
     spark.sql(f"DROP TABLE IF EXISTS {COPIA}")
     try:

@@ -1,10 +1,10 @@
 CREATE SCHEMA dw;
 
 CREATE TABLE dw.estacao (
-    cod            text PRIMARY KEY,
-    nome           text NOT NULL,
-    uf             char(2) NOT NULL,
-    regiao         text,
+    station_code            text PRIMARY KEY,
+    name           text NOT NULL,
+    state             char(2) NOT NULL,
+    region         text,
     latitude       double precision,
     longitude      double precision,
     altitude       real,
@@ -12,7 +12,7 @@ CREATE TABLE dw.estacao (
 );
 
 CREATE TABLE dw.medicao (
-    cod                 text NOT NULL REFERENCES dw.estacao (cod),
+    station_code                 text NOT NULL REFERENCES dw.estacao (station_code),
     observed_at_utc       timestamp NOT NULL,
     precip_mm           real,
     pressure_mb          real,
@@ -31,7 +31,7 @@ CREATE TABLE dw.medicao (
     wind_direction_deg        real,
     wind_gust_ms     real,
     wind_speed_ms        real,
-    PRIMARY KEY (cod, observed_at_utc)
+    PRIMARY KEY (station_code, observed_at_utc)
 ) PARTITION BY RANGE (observed_at_utc);
 
 CREATE TABLE dw.medicao_2016 PARTITION OF dw.medicao FOR VALUES FROM ('2016-01-01') TO ('2017-01-01');
@@ -51,7 +51,7 @@ CREATE INDEX medicao_data_idx ON dw.medicao (observed_at_utc);
 
 CREATE TABLE dw.carga (
     id       bigserial PRIMARY KEY,
-    ano      smallint NOT NULL,
+    year      smallint NOT NULL,
     arquivo  text NOT NULL,
     linhas   integer,
     inicio   timestamptz NOT NULL DEFAULT now(),

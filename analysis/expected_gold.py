@@ -15,11 +15,11 @@ def estacoes_em_mg() -> pd.DataFrame:
     linhas = []
     for pasta in sorted(MG_CSV_DIR.iterdir()):
         for arq in sorted(pasta.glob("*.CSV")):
-            regiao, uf, _, _, lat, lon, alt, _ = read_raw(arq)[0]
-            nome = CODE_AND_NAME_IN_FILE.fullmatch(arq.name)
+            region, state, _, _, lat, lon, alt, _ = read_raw(arq)[0]
+            name = CODE_AND_NAME_IN_FILE.fullmatch(arq.name)
             lat, lon = decimal(lat), decimal(lon)
             em_mg = lat is not None and lon is not None and geo.dentro(lon, lat, aneis)
-            linhas.append(dict(cod=nome["cod"], ano=int(pasta.name), nome=nome["nome"], uf=uf, regiao=regiao, lat=lat,
+            linhas.append(dict(station_code=name["station_code"], year=int(pasta.name), name=name["name"], state=state, region=region, lat=lat,
                                lon=lon, alt=decimal(alt), founded_on=None, em_mg=em_mg, arquivo=arq))
     return pd.DataFrame(linhas)
 
@@ -36,10 +36,10 @@ def linhas_da_prata(arquivo) -> int:
 def main() -> None:
     est = estacoes_em_mg()
     dim = dimension.build_versions(est[est.em_mg])
-    versoes = dim.groupby("cod").size()
-    print(f"dim_station: {len(dim)} linhas, {dim.cod.nunique()} estacoes, {int((versoes > 1).sum())} com mais de uma versao "
+    versoes = dim.groupby("station_code").size()
+    print(f"dim_station: {len(dim)} linhas, {dim.station_code.nunique()} estacoes, {int((versoes > 1).sum())} com mais de uma versao "
           f"(limites {dimension.POSITION_LIMIT_M} m e {dimension.ALTITUDE_LIMIT_M} m)")
-    por_ano = est[est.em_mg].groupby("ano").arquivo.apply(lambda arqs: sum(linhas_da_prata(a) for a in arqs))
+    por_ano = est[est.em_mg].groupby("year").arquivo.apply(lambda arqs: sum(linhas_da_prata(a) for a in arqs))
     print("fato esperado por ano:", {int(a): int(n) for a, n in por_ano.items()}, "| total:", int(por_ano.sum()))
 
 

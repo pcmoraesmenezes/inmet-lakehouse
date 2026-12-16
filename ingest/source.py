@@ -21,14 +21,14 @@ def baixados(manifesto: Path) -> dict[str, tuple[int, str]]:
 
 
 def download_if_changed(url: str, raw: Path, manifesto: Path, ja: dict, extras: dict) -> int:
-    nome = Path(url.rsplit("/", 1)[1])
+    name = Path(url.rsplit("/", 1)[1])
     if ja.get(url) == remote_version(url):
-        print(f"{nome}: sem mudança")
+        print(f"{name}: sem mudança")
         return 0
     agora = datetime.now(timezone.utc)
-    destino = raw / nome.stem / f"{agora:%Y%m%dT%H%M%SZ}{nome.suffix}"
+    destino = raw / name.stem / f"{agora:%Y%m%dT%H%M%SZ}{name.suffix}"
     registro = {**extras, **transferir(url, destino), "arquivo": str(destino.relative_to(raw)),
                 "baixado_em": agora.isoformat(timespec="seconds")}
     registrar(manifesto, registro)
-    print(f"{nome}: {registro['bytes'] / 1e6:.1f} MB, sha256 {registro['sha256'][:16]}")
+    print(f"{name}: {registro['bytes'] / 1e6:.1f} MB, sha256 {registro['sha256'][:16]}")
     return registro["bytes"]

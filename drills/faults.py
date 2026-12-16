@@ -13,8 +13,8 @@ def _join_lines(linhas: list[bytes]) -> bytes:
 
 
 def _on_first_file(arquivos: dict, mudar) -> dict:
-    nome = sorted(arquivos)[0]
-    return {**arquivos, nome: _join_lines(mudar(_linhas(arquivos[nome])))}
+    name = sorted(arquivos)[0]
+    return {**arquivos, name: _join_lines(mudar(_linhas(arquivos[name])))}
 
 
 def _first_measured_line(linhas: list[bytes]) -> int:
@@ -45,7 +45,7 @@ def swapped_unit(arquivos: dict) -> dict:
         if campos[WIND_FIELD] not in (b"", b"-9999"):
             campos[WIND_FIELD] = f"{float(campos[WIND_FIELD].replace(b',', b'.')) * 3.6:.1f}".replace(".", ",").encode()
         return b";".join(campos)
-    return {nome: _join_lines(_linhas(c)[:9] + [converter(l) for l in _linhas(c)[9:]]) for nome, c in arquivos.items()}
+    return {name: _join_lines(_linhas(c)[:9] + [converter(l) for l in _linhas(c)[9:]]) for name, c in arquivos.items()}
 
 
 def new_date_format(arquivos: dict) -> dict:
@@ -56,14 +56,14 @@ def new_date_format(arquivos: dict) -> dict:
 
 
 def truncated_file(arquivos: dict) -> dict:
-    nome = sorted(arquivos)[0]
-    return {**arquivos, nome: arquivos[nome][:len(arquivos[nome]) * 6 // 10]}
+    name = sorted(arquivos)[0]
+    return {**arquivos, name: arquivos[name][:len(arquivos[name]) * 6 // 10]}
 
 
 def station_under_another_name(arquivos: dict) -> dict:
-    nome = sorted(arquivos)[0]
-    cod = nome.split("_")[3]
-    return {**arquivos, nome.replace(cod, "A999"): arquivos[nome]}
+    name = sorted(arquivos)[0]
+    station_code = name.split("_")[3]
+    return {**arquivos, name.replace(station_code, "A999"): arquivos[name]}
 
 
 def out_of_range_value(arquivos: dict) -> dict:

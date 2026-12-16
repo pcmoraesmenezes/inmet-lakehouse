@@ -26,9 +26,9 @@ SAIDA = Path(__file__).resolve().parent.parent / "dashboards" / "screenshots"
 LONGITUDE_LESTE_DO_CONTINENTE = -34.5
 
 
-def desenhar(mapa: Mapa, estacoes: pd.DataFrame, suspeitas: int, ano: int) -> None:
+def desenhar(mapa: Mapa, estacoes: pd.DataFrame, suspeitas: int, year: int) -> None:
     fig = _folha(mapa.pergunta,
-                 f"{len(estacoes)} estações do INMET em {ano}: {mapa.leitura}. "
+                 f"{len(estacoes)} estações do INMET em {year}: {mapa.leitura}. "
                  f"Fora do mapa, {suspeitas} com leitura suspeita.", (10, 10))
     ax = fig.add_axes([0.02, 0.02, 0.84, 0.86])
     for aneis in geo.load_outlines().values():
@@ -49,22 +49,22 @@ def desenhar(mapa: Mapa, estacoes: pd.DataFrame, suspeitas: int, ano: int) -> No
 
 
 def main() -> int:
-    ano = int(sys.argv[1])
-    origem = origem_da_ouro([(cod, a) for (_, cod, _), anos in fora_da_uf().items() for a, _ in anos])
+    year = int(sys.argv[1])
+    origem = origem_da_ouro([(station_code, a) for (_, station_code, _), anos in fora_da_uf().items() for a, _ in anos])
     SAIDA.mkdir(exist_ok=True)
     with abrir(autocommit=True) as con, con.cursor() as cur:
         for mapa in MAPAS:
-            cur.execute(sql_por_estacao(mapa, "postgres", origem, ano))
+            cur.execute(sql_por_estacao(mapa, "postgres", origem, year))
             registros = cur.fetchall()
             print(f"mapa {mapa.arquivo} {resumo_do_mapa(registros)}")
-            colunas = ["cod", "nome", "uf", "regiao", "lat", "lon", "soma", "divisor", "valor"]
-            todas = pd.DataFrame(registros, columns=colunas).astype({"valor": float}).sort_values("cod")
+            colunas = ["station_code", "name", "state", "region", "lat", "lon", "soma", "divisor", "valor"]
+            todas = pd.DataFrame(registros, columns=colunas).astype({"valor": float}).sort_values("station_code")
             estacoes = todas[todas.valor >= mapa.suspeito_abaixo_de]
-            desenhar(mapa, estacoes, len(todas) - len(estacoes), ano)
+            desenhar(mapa, estacoes, len(todas) - len(estacoes), year)
             print(f"{mapa.arquivo}: {len(estacoes)} no mapa, {len(todas) - len(estacoes)} suspeitas, "
                   f"mínimo {estacoes.valor.min():.2f}, mediana {estacoes.valor.median():.2f}, "
                   f"máximo {estacoes.valor.max():.2f}")
-            print(estacoes.groupby("regiao").valor.agg(["count", "median"]).sort_values("median", ascending=False).round(2))
+            print(estacoes.groupby("region").valor.agg(["count", "median"]).sort_values("median", ascending=False).round(2))
     return 0
 
 

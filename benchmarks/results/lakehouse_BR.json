@@ -2,7 +2,7 @@
  "motor": "lakehouse",
  "banco": "workspace.inmet.gold_fato_medicao_hora",
  "escopo": "BR",
- "ano": 2024,
+ "year": 2024,
  "linhas_fato": 39698570,
  "tamanho_mb": 642,
  "consultas": {

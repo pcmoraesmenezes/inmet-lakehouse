@@ -2,7 +2,7 @@
  "motor": "postgres",
  "banco": "inmet_br_ajustado",
  "escopo": "BR",
- "ano": 2024,
+ "year": 2024,
  "tamanho": "6797 MB",
  "shared_buffers": "128MB",
  "ram_disponivel_mb": 7172,

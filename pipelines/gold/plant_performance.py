@@ -27,9 +27,9 @@ def geracao_por_hora():
     # Linha sem ceg que não é conjunto soma usinas sem dizer quais, e não tem local.
     com_local = F.col("ceg").isNotNull() | F.upper("usina").startswith("CONJ")
     return (spark.table(GERACAO).filter(F.col("tipo").isin(*TIPO_DA_FONTE.values()) & com_local)
-            .groupBy("tipo", unidade().alias("unidade"), "observed_at_local", "ano")
-            .agg(F.sum("generation_mw_avg").alias("generation_mw_avg"), F.max("uf").alias("uf"),
-                 F.max("usina").alias("nome")))
+            .groupBy("tipo", unidade().alias("unidade"), "observed_at_local", "year")
+            .agg(F.sum("generation_mw_avg").alias("generation_mw_avg"), F.max("state").alias("state"),
+                 F.max("usina").alias("name")))
 
 
 def corte_por_hora():
@@ -50,7 +50,7 @@ def corte_por_hora():
 
 def clima(horas: int):
     return spark.table(MEDICAO).select(
-        F.col("cod").alias("estacao"),
+        F.col("station_code").alias("estacao"),
         (F.col("observed_at_utc") - F.expr(f"INTERVAL {horas} HOURS")).alias("observed_at_utc"),
         "wind_speed_ms", "radiation_kj_m2")
 
@@ -58,7 +58,7 @@ def clima(horas: int):
 def com_estacao():
     return (geracao_por_hora()
             .withColumn("observed_at_utc", F.to_utc_timestamp("observed_at_local", FUSO))
-            .join(spark.table(JUNCAO).select("tipo", "unidade", "ano", "estacao", "km"), ["tipo", "unidade", "ano"], "left")
+            .join(spark.table(JUNCAO).select("tipo", "unidade", "year", "estacao", "km"), ["tipo", "unidade", "year"], "left")
             # A estação foi escolhida pelo código da origem, então a troca vem depois dessa junção.
             .replace(CODIGO_ATUAL, subset=["unidade"]))
 
@@ -78,12 +78,12 @@ def conferir() -> bool:
 
     print("\ncorte sem hora de geração correspondente, e quanto o resto concorda:")
     (corte_por_hora().join(ouro.select(*CHAVE, "generation_mw_avg"), CHAVE, "left")
-     .groupBy("tipo", F.year("observed_at_local").alias("ano")).agg(
+     .groupBy("tipo", F.year("observed_at_local").alias("year")).agg(
          F.count(F.lit(1)).alias("horas_no_corte"),
          F.sum(F.col("generation_mw_avg").isNull().cast("int")).alias("sem_geracao"),
          F.round(100 * F.avg((F.abs(F.col("generation_mw_avg") - F.col("geracao_no_corte_mwmed")) <= 0.01).cast("int")), 1)
          .alias("geracao_igual_pct"))
-     .orderBy("tipo", "ano").show())
+     .orderBy("tipo", "year").show())
     return gravado == esperado and repetidas == 0
 
 
@@ -92,14 +92,14 @@ def resumo() -> None:
     gerada_com_corte = F.sum(F.when(conhecido, F.col("generation_mw_avg")))
     frustrada = F.sum("frustrada_mwmed")
     print("energia por ano, com o corte só onde ele é conhecido:")
-    (spark.table(OURO).groupBy("tipo", "ano").agg(
+    (spark.table(OURO).groupBy("tipo", "year").agg(
         F.round(F.sum("generation_mw_avg") / 1e6, 1).alias("gerada_twh"),
         F.round(frustrada / 1e6, 2).alias("frustrada_twh"),
         F.round(100 * frustrada / (frustrada + gerada_com_corte), 1).alias("frustrada_pct"),
         F.round(100 * F.avg(conhecido.cast("int")), 1).alias("horas_com_corte_pct"),
         F.round(100 * F.avg((F.col("wind_speed_ms").isNotNull() | F.col("radiation_kj_m2").isNotNull()).cast("int")), 1)
         .alias("horas_com_clima_pct"))
-     .orderBy("tipo", "ano").show(40))
+     .orderBy("tipo", "year").show(40))
 
 
 def alinhamento() -> None:
@@ -117,7 +117,7 @@ def alinhamento() -> None:
 
 
 def main() -> None:
-    montar().write.format("delta").mode("overwrite").option("overwriteSchema", "true").partitionBy("ano").saveAsTable(OURO)
+    montar().write.format("delta").mode("overwrite").option("overwriteSchema", "true").partitionBy("year").saveAsTable(OURO)
     ok = conferir()
     resumo()
     alinhamento()

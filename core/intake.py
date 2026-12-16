@@ -49,47 +49,47 @@ def numero(texto: str) -> float:
 def inspect_delivery(arquivos) -> tuple[list[str], dict[str, SimpleNamespace]]:
     """Recebe pares (nome, conteúdo) e devolve os problemas dos arquivos e os dados de cada estação."""
     problemas, estacoes, series = [], {}, {}
-    for nome, conteudo in arquivos:
+    for name, conteudo in arquivos:
         linhas = [l for l in conteudo.splitlines() if l.strip()]
         dados = [l for l in linhas if DATA_LINE.match(l)]
         cabecalho = [l.decode("latin-1") for l in linhas if not DATA_LINE.match(l)]
         if len(cabecalho) != HEADER_LINES:
-            problemas.append(f"{nome}: {len(cabecalho)} linhas sem data reconhecida, esperadas {HEADER_LINES}")
+            problemas.append(f"{name}: {len(cabecalho)} linhas sem data reconhecida, esperadas {HEADER_LINES}")
             continue
         if cabecalho[-1].upper().rstrip(";").split(";")[2:] != MEASURE_HEADERS:
-            problemas.append(f"{nome}: colunas diferentes das esperadas")
+            problemas.append(f"{name}: colunas diferentes das esperadas")
             continue
         if (not dados or any(l.count(b";") + 1 != FIELDS_PER_LINE for l in dados)
                 or dados[-1].split(b";")[1][:2] != LAST_HOUR):
-            problemas.append(f"{nome}: arquivo cortado ou com linha incompleta")
+            problemas.append(f"{name}: arquivo cortado ou com linha incompleta")
             continue
         medidas = [l.split(b";", 2)[2] for l in dados if any(v not in NO_VALUE for v in l.split(b";")[2:])]
         if medidas:
             serie = hashlib.sha256(b"\n".join(medidas)).digest()
             if serie in series:
-                problemas.append(f"{nome}: mesmas medidas de {series[serie]}")
-            series[serie] = nome
+                problemas.append(f"{name}: mesmas medidas de {series[serie]}")
+            series[serie] = name
         campos = dict(l.split(";", 1) for l in cabecalho[:-1])
-        cod = CODE_IN_NAME.match(nome).group(1)
-        if cod in estacoes:
-            problemas.append(f"{nome}: código {cod} repetido na entrega")
-        estacoes[cod] = SimpleNamespace(lat=numero(campos["LATITUDE:"]), lon=numero(campos["LONGITUDE:"]),
+        station_code = CODE_IN_NAME.match(name).group(1)
+        if station_code in estacoes:
+            problemas.append(f"{name}: código {station_code} repetido na entrega")
+        estacoes[station_code] = SimpleNamespace(lat=numero(campos["LATITUDE:"]), lon=numero(campos["LONGITUDE:"]),
                                         alt=numero(campos["ALTITUDE:"]), linhas=len(medidas))
     return problemas, estacoes
 
 
 def republication_problems(novas: dict, publicadas: dict) -> list[str]:
     problemas = []
-    for cod, antes in sorted(publicadas.items()):
-        agora = novas.get(cod)
+    for station_code, antes in sorted(publicadas.items()):
+        agora = novas.get(station_code)
         if agora is None:
-            problemas.append(f"{cod}: publicada e ausente da entrega")
+            problemas.append(f"{station_code}: publicada e ausente da entrega")
             continue
         if has_moved(antes, agora):
-            problemas.append(f"{cod}: posição ou altitude mudou, de {antes.lat}, {antes.lon}, {antes.alt} "
+            problemas.append(f"{station_code}: posição ou altitude mudou, de {antes.lat}, {antes.lon}, {antes.alt} "
                              f"para {agora.lat}, {agora.lon}, {agora.alt}")
         if agora.linhas < antes.linhas:
-            problemas.append(f"{cod}: {antes.linhas} linhas publicadas e {agora.linhas} na entrega")
+            problemas.append(f"{station_code}: {antes.linhas} linhas publicadas e {agora.linhas} na entrega")
     return problemas
 
 

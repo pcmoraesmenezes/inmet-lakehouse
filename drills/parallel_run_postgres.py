@@ -19,12 +19,12 @@ def main() -> int:
     parser.add_argument("--lake", type=Path)
     args = parser.parse_args()
 
-    origem = origem_da_ouro([(cod, ano) for (_, cod, _), anos in fora_da_uf().items() for ano, _ in anos])
+    origem = origem_da_ouro([(station_code, year) for (_, station_code, _), anos in fora_da_uf().items() for year, _ in anos])
     registros = []
     with abrir(autocommit=True) as con, con.cursor() as cur:
-        for ano in args.anos:
-            cur.execute(f"SELECT m.cod, {ano}, count(*), {SUMS['postgres']} FROM {origem} "
-                        f"WHERE m.observed_at_utc >= '{ano}-01-01' AND m.observed_at_utc < '{ano + 1}-01-01' GROUP BY m.cod")
+        for year in args.anos:
+            cur.execute(f"SELECT m.station_code, {year}, count(*), {SUMS['postgres']} FROM {origem} "
+                        f"WHERE m.observed_at_utc >= '{year}-01-01' AND m.observed_at_utc < '{year + 1}-01-01' GROUP BY m.station_code")
             registros += cur.fetchall()
     postgres = resumo(registros)
 
@@ -36,10 +36,10 @@ def main() -> int:
                 lake[int(partes[1])] = " ".join(partes[2:])
 
     divergencias = 0
-    for ano in args.anos:
-        situacao = "" if not args.lake else ("IGUAL" if lake.get(ano) == postgres.get(ano) else "DIVERGE")
+    for year in args.anos:
+        situacao = "" if not args.lake else ("IGUAL" if lake.get(year) == postgres.get(year) else "DIVERGE")
         divergencias += situacao == "DIVERGE"
-        print(f"{ano} postgres {postgres.get(ano)}" + (f" | lake {lake.get(ano)} | {situacao}" if args.lake else ""))
+        print(f"{year} postgres {postgres.get(year)}" + (f" | lake {lake.get(year)} | {situacao}" if args.lake else ""))
     if args.lake:
         print(f"{divergencias} ano(s) com divergência")
     return 1 if divergencias else 0

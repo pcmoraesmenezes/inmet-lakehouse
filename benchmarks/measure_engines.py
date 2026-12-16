@@ -29,7 +29,7 @@ def main() -> None:
         cur.execute("SELECT current_database(), pg_size_pretty(pg_database_size(current_database())), "
                     "current_setting('shared_buffers')")
         banco, tamanho, shared_buffers = cur.fetchone()
-        resultado = {"motor": "postgres", "banco": banco, "escopo": escopo, "ano": ANO, "tamanho": tamanho,
+        resultado = {"motor": "postgres", "banco": banco, "escopo": escopo, "year": ANO, "tamanho": tamanho,
                      "shared_buffers": shared_buffers, "ram_disponivel_mb": ram_disponivel_mb(), "consultas": {}}
 
         for q, consulta in ler_suite().items():

@@ -20,8 +20,8 @@ def degrau(quadro, coluna: str):
 
 def main() -> None:
     # Só as horas em que o corte é conhecido entram no total possível.
-    quadro = spark.table(OURO).filter((F.col("ano") == ANO) & F.col("frustrada_mwmed").isNotNull())
-    degrau(quadro, "uf").show(60)
+    quadro = spark.table(OURO).filter((F.col("year") == ANO) & F.col("frustrada_mwmed").isNotNull())
+    degrau(quadro, "state").show(60)
     degrau(quadro.withColumn("hora", F.hour("observed_at_local")), "hora").show(60)
 
 

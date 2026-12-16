@@ -44,13 +44,13 @@ def pick_format(texto: str, formatos: tuple[str, ...]) -> str:
 
 
 def transformar(metadados: list[str], dados: list[list[str]]) -> tuple[tuple, list[tuple]]:
-    regiao, uf, nome, cod, lat, lon, alt, fundacao = metadados
+    region, state, name, station_code, lat, lon, alt, fundacao = metadados
     formato_fundacao = pick_format(fundacao, FOUNDING_FORMATS)
-    estacao = (cod, nome, uf, regiao, decimal(lat), decimal(lon), decimal(alt),
+    estacao = (station_code, name, state, region, decimal(lat), decimal(lon), decimal(alt),
                datetime.strptime(fundacao, formato_fundacao).date())
     formato_hora = pick_format(f"{dados[0][0]} {dados[0][1]}", DATETIME_FORMATS)
     medicoes = [
-        (cod, datetime.strptime(f"{l[0]} {l[1]}", formato_hora),
+        (station_code, datetime.strptime(f"{l[0]} {l[1]}", formato_hora),
          *(valor(v) for v in l[2:2 + len(MEASURE_COLUMNS)]))
         for l in dados
     ]

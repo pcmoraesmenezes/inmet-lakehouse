@@ -28,7 +28,7 @@ def do_tipo(tipo: str):
 
 def treino(tipo: str):
     # Hora com corte sai; hora em que o corte é desconhecido fica, porque não há como separar.
-    quadro = do_tipo(tipo).filter(F.col("ano").isin(*ANOS_DE_TREINO) & (F.coalesce("limite_no_alvo", F.lit(0)) == 0))
+    quadro = do_tipo(tipo).filter(F.col("year").isin(*ANOS_DE_TREINO) & (F.coalesce("limite_no_alvo", F.lit(0)) == 0))
     total = quadro.count()
     if total > LINHAS_DE_TREINO:
         quadro = quadro.sample(fraction=LINHAS_DE_TREINO / total, seed=SEMENTE)
@@ -37,17 +37,17 @@ def treino(tipo: str):
 
 def teste(tipo: str):
     # No teste só entra hora em que se sabe que não houve corte.
-    return (do_tipo(tipo).filter((F.col("ano") == ANO_DE_TESTE) & (F.col("limite_no_alvo") == 0))
+    return (do_tipo(tipo).filter((F.col("year") == ANO_DE_TESTE) & (F.col("limite_no_alvo") == 0))
             .select(*COLUNAS, CLIMA[tipo]).toPandas())
 
 
 def avaliar(tipo: str):
     passado, futuro = treino(tipo), teste(tipo)
     variantes = {"modelo": [*SEM_CLIMA, CLIMA[tipo]], "modelo_sem_clima": SEM_CLIMA}
-    for nome, atributos in variantes.items():
+    for name, atributos in variantes.items():
         modelo = HistGradientBoostingRegressor(loss="absolute_error", max_iter=200, random_state=SEMENTE)
         modelo.fit(passado[atributos].astype(float), passado.alvo)
-        futuro[nome] = modelo.predict(futuro[atributos].astype(float)).clip(min=0)
+        futuro[name] = modelo.predict(futuro[atributos].astype(float)).clip(min=0)
     futuro = futuro.rename(columns={"geracao_24h": "mesma_hora_de_ontem"})
     print(f"\n{tipo}: treino com {len(passado)} horas, teste com {futuro.unidade.nunique()} usinas ou conjuntos")
     resultado = mean_error(futuro, ["mesma_hora_de_ontem", "media_7_dias", *variantes])

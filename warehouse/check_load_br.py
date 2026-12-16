@@ -15,9 +15,9 @@ NON_MEASUREMENT_LINES = 9
 
 def esperado() -> dict[int, tuple[int, int]]:
     gabarito = json.loads(GABARITO.read_text(encoding="utf-8"))
-    return {int(ano): (g["linhas"] - NON_MEASUREMENT_LINES * g["csv"],
+    return {int(year): (g["linhas"] - NON_MEASUREMENT_LINES * g["csv"],
                        g["por_uf"]["MG"]["linhas"] - NON_MEASUREMENT_LINES * g["por_uf"]["MG"]["csv"])
-            for ano, g in gabarito.items()}
+            for year, g in gabarito.items()}
 
 
 def main() -> None:
@@ -25,18 +25,18 @@ def main() -> None:
     falhou = False
     total = 0
     with abrir() as dw, dw.cursor() as cur:
-        for ano, (linhas, linhas_mg) in sorted(esperado().items()):
-            if anos and ano not in anos:
+        for year, (linhas, linhas_mg) in sorted(esperado().items()):
+            if anos and year not in anos:
                 continue
             cur.execute(
-                "SELECT count(*), count(*) FILTER (WHERE e.uf = 'MG') FROM dw.medicao m JOIN dw.estacao e USING (cod) "
+                "SELECT count(*), count(*) FILTER (WHERE e.state = 'MG') FROM dw.medicao m JOIN dw.estacao e USING (station_code) "
                 "WHERE m.observed_at_utc >= make_date(%s, 1, 1) AND m.observed_at_utc < make_date(%s + 1, 1, 1)",
-                (ano, ano))
+                (year, year))
             no_banco, mg_no_banco = cur.fetchone()
             ok = (no_banco, mg_no_banco) == (linhas, linhas_mg)
             falhou |= not ok
             total += no_banco
-            print(f"{ano}: {'OK' if ok else 'DIVERGE'} linhas {no_banco}/{linhas}, MG {mg_no_banco}/{linhas_mg}")
+            print(f"{year}: {'OK' if ok else 'DIVERGE'} linhas {no_banco}/{linhas}, MG {mg_no_banco}/{linhas_mg}")
         cur.execute("SELECT to_regclass('dw.medicao_outros') IS NOT NULL")
         residual = 0
         if cur.fetchone()[0]:

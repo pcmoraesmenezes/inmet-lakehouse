@@ -26,7 +26,7 @@ linhas_fato = spark.table(FATO).count()
 print(f"fato: {linhas_fato} linhas, {detalhe.sizeInBytes / 1024 ** 2:.0f} MB em {detalhe.numFiles} arquivos")
 
 for escopo in ESCOPOS:
-    resultado = {"motor": "lakehouse", "banco": FATO, "escopo": escopo, "ano": ANO, "linhas_fato": linhas_fato,
+    resultado = {"motor": "lakehouse", "banco": FATO, "escopo": escopo, "year": ANO, "linhas_fato": linhas_fato,
                  "tamanho_mb": round(detalhe.sizeInBytes / 1024 ** 2), "consultas": {}}
     for q, consulta in ler_suite().items():
         sql = montar(consulta["sql"], "lakehouse", escopo, ANO)

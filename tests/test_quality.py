@@ -18,6 +18,6 @@ def test_faixa_aceita_ausente_e_bordas_e_recusa_fora(coluna):
     assert not passa(regra, coluna, maximo + 0.1)
 
 
-@pytest.mark.parametrize("cod", [None, ""])
-def test_linha_sem_codigo_de_estacao_e_recusada(cod):
-    assert not passa(RULES["sem_codigo"], "cod", cod)
+@pytest.mark.parametrize("station_code", [None, ""])
+def test_linha_sem_codigo_de_estacao_e_recusada(station_code):
+    assert not passa(RULES["sem_codigo"], "station_code", station_code)

@@ -19,28 +19,28 @@ def origem_da_ouro(fora: list[tuple[str, int]]) -> str:
     # A ouro tira ainda a estação-ano fora da UF (docs/adr/001).
     limite = carregar("prata")["workspace.silver.measurement"]["regras"]["radiacao_max_kjm2"]
     colunas = [f"CASE WHEN {c} <= {limite} THEN {c} END AS {c}" if c == "radiation_kj_m2" else c for c in MEASURE_COLUMNS]
-    excluir = ", ".join(f"('{cod}', {ano})" for cod, ano in fora)
-    return (f"(SELECT * FROM (SELECT cod, observed_at_utc, {', '.join(colunas)} FROM dw.medicao"
-            f" WHERE (cod, EXTRACT(YEAR FROM observed_at_utc)::int) NOT IN ({excluir})) t"
+    excluir = ", ".join(f"('{station_code}', {year})" for station_code, year in fora)
+    return (f"(SELECT * FROM (SELECT station_code, observed_at_utc, {', '.join(colunas)} FROM dw.medicao"
+            f" WHERE (station_code, EXTRACT(YEAR FROM observed_at_utc)::int) NOT IN ({excluir})) t"
             f" WHERE num_nonnulls({', '.join(MEASURE_COLUMNS)}) > 0) m"
-            " JOIN dw.estacao e ON e.cod = m.cod")
+            " JOIN dw.estacao e ON e.station_code = m.station_code")
 
 
 def main() -> int:
     lake = [json.loads(Path(caminho).read_text()) for caminho in sys.argv[1:]]
-    fora = [(cod, ano) for (_, cod, _), anos in fora_da_uf().items() for ano, _ in anos]
+    fora = [(station_code, year) for (_, station_code, _), anos in fora_da_uf().items() for year, _ in anos]
     origem = origem_da_ouro(fora)
     divergencias = 0
     with abrir(autocommit=True) as con, con.cursor() as cur:
         for medida in lake:
             for q, consulta in ler_suite().items():
-                sql = montar(consulta["sql"], "postgres", medida["escopo"], medida["ano"], origem=origem)
+                sql = montar(consulta["sql"], "postgres", medida["escopo"], medida["year"], origem=origem)
                 cur.execute(f"SELECT count(*) FROM ({sql}) x")
                 postgres, no_lake = cur.fetchone()[0], medida["consultas"][q]["linhas"]
                 divergencias += postgres != no_lake
                 print(f"{medida['escopo']} {q}: postgres {postgres}, lake {no_lake}, "
                       f"{'IGUAL' if postgres == no_lake else 'DIVERGE'}", flush=True)
-    print(f"{len(fora)} estações-ano fora da UF excluídas; {divergencias} divergência(s)")
+    print(f"{len(fora)} estações-year fora da UF excluídas; {divergencias} divergência(s)")
     return 1 if divergencias else 0
 
 

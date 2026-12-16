@@ -25,8 +25,8 @@ spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 
 def tabela_inteira() -> dict[int, str]:
-    registros = spark.sql(f"SELECT d.cod, f.ano, count(*), {SUMS['lakehouse']} FROM {FATO} f "
-                          f"JOIN {DIM_ESTACAO} d USING (station_sk) GROUP BY d.cod, f.ano").collect()
+    registros = spark.sql(f"SELECT d.station_code, f.year, count(*), {SUMS['lakehouse']} FROM {FATO} f "
+                          f"JOIN {DIM_ESTACAO} d USING (station_sk) GROUP BY d.station_code, f.year").collect()
     return resumo([tuple(r) for r in registros])
 
 
@@ -36,8 +36,8 @@ def relatorio() -> list[str]:
 
 
 def republicar_com_erro() -> None:
-    errado = spark.table(FATO).filter(F.col("ano") == ANO).withColumn("wind_speed_ms", F.col("wind_speed_ms") * 3.6)
-    errado.write.format("delta").mode("overwrite").option("replaceWhere", f"ano = {ANO}").saveAsTable(FATO)
+    errado = spark.table(FATO).filter(F.col("year") == ANO).withColumn("wind_speed_ms", F.col("wind_speed_ms") * 3.6)
+    errado.write.format("delta").mode("overwrite").option("replaceWhere", f"year = {ANO}").saveAsTable(FATO)
 
 
 def main() -> None:

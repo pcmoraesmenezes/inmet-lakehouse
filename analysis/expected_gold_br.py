@@ -36,24 +36,24 @@ def tem_medida(linha: list[str]) -> bool:
 def main() -> None:
     contornos = geo.load_outlines()
     estacoes, por_ano = [], {}
-    for ano in YEARS:
+    for year in YEARS:
         prata = fato = fato_mg = 0
-        for _, (metadados, dados) in read_from_zip(ano):
-            regiao, uf, nome, cod, lat, lon, alt, _ = metadados
+        for _, (metadados, dados) in read_from_zip(year):
+            region, state, name, station_code, lat, lon, alt, _ = metadados
             lat, lon = decimal(lat), decimal(lon)
-            in_state = lat is not None and lon is not None and uf in contornos and geo.is_in_state(lon, lat, contornos[uf])
+            in_state = lat is not None and lon is not None and state in contornos and geo.is_in_state(lon, lat, contornos[state])
             linhas = sum(1 for l in dados if tem_medida(l))
             prata += linhas
             if in_state:
                 fato += linhas
-                fato_mg += linhas if uf == "MG" else 0
-                estacoes.append(dict(cod=cod, ano=ano, nome=nome, uf=uf, regiao=regiao, lat=lat, lon=lon,
+                fato_mg += linhas if state == "MG" else 0
+                estacoes.append(dict(station_code=station_code, year=year, name=name, state=state, region=region, lat=lat, lon=lon,
                                      alt=decimal(alt), founded_on=None))
-        por_ano[ano] = {"prata": prata, "fato": fato, "fato_mg": fato_mg}
-        print(f"{ano}: prata {prata}, fato {fato}, fato de MG {fato_mg}", flush=True)
+        por_ano[year] = {"prata": prata, "fato": fato, "fato_mg": fato_mg}
+        print(f"{year}: prata {prata}, fato {fato}, fato de MG {fato_mg}", flush=True)
     dim = dimension.build_versions(pd.DataFrame(estacoes))
-    resumo = {"linhas": len(dim), "estacoes": int(dim.cod.nunique()), "linhas_mg": int((dim.uf == "MG").sum()),
-              "estacoes_com_mais_de_uma_versao": int((dim.groupby("cod").size() > 1).sum())}
+    resumo = {"linhas": len(dim), "estacoes": int(dim.station_code.nunique()), "linhas_mg": int((dim.state == "MG").sum()),
+              "estacoes_com_mais_de_uma_versao": int((dim.groupby("station_code").size() > 1).sum())}
     SAIDA.write_text(json.dumps({"por_ano": por_ano, "dimensao": resumo}, indent=1) + "\n", encoding="utf-8")
     print(f"total: prata {sum(v['prata'] for v in por_ano.values())}, fato {sum(v['fato'] for v in por_ano.values())}, "
           f"fato de MG {sum(v['fato_mg'] for v in por_ano.values())}")

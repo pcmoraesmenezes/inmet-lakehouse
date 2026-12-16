@@ -18,7 +18,7 @@ DIM_ESTACAO = "workspace.gold.dim_station"
 
 spark = SparkSession.builder.getOrCreate()
 registros = spark.sql(
-    f"SELECT d.cod, f.ano, count(*), {SUMS['lakehouse']} FROM {FATO} f JOIN {DIM_ESTACAO} d USING (station_sk) "
-    f"WHERE f.ano IN ({', '.join(map(str, YEARS))}) GROUP BY d.cod, f.ano").collect()
-for ano, texto in resumo([tuple(r) for r in registros]).items():
-    print(f"rodada {ano} {texto}")
+    f"SELECT d.station_code, f.year, count(*), {SUMS['lakehouse']} FROM {FATO} f JOIN {DIM_ESTACAO} d USING (station_sk) "
+    f"WHERE f.year IN ({', '.join(map(str, YEARS))}) GROUP BY d.station_code, f.year").collect()
+for year, texto in resumo([tuple(r) for r in registros]).items():
+    print(f"rodada {year} {texto}")

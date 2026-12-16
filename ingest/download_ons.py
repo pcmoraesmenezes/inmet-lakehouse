@@ -23,16 +23,16 @@ YEARS = range(2016, 2025)
 FIRST_MONTHLY_YEAR = 2022
 
 
-def nomes(ano: int) -> list[str]:
-    if ano < FIRST_MONTHLY_YEAR:
-        return [f"GERACAO_USINA-2_{ano}.parquet"]
-    return [f"GERACAO_USINA-2_{ano}_{mes:02d}.parquet" for mes in range(1, 13)]
+def nomes(year: int) -> list[str]:
+    if year < FIRST_MONTHLY_YEAR:
+        return [f"GERACAO_USINA-2_{year}.parquet"]
+    return [f"GERACAO_USINA-2_{year}_{mes:02d}.parquet" for mes in range(1, 13)]
 
 
 def main(anos: list[int]) -> None:
     RAW.mkdir(parents=True, exist_ok=True)
     ja = baixados(MANIFEST)
-    total = sum(download_if_changed(BASE + nome, RAW, MANIFEST, ja, {"ano": ano}) for ano in anos for nome in nomes(ano))
+    total = sum(download_if_changed(BASE + name, RAW, MANIFEST, ja, {"year": year}) for year in anos for name in nomes(year))
     total += download_if_changed(RELATIONSHIP_URL, RAW, REGISTRY_MANIFEST, baixados(REGISTRY_MANIFEST), {})
     print(f"baixados nesta execução: {total / 1e6:.1f} MB")
 

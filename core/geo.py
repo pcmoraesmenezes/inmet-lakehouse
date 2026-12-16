@@ -18,7 +18,7 @@ def load_outline() -> list[list[tuple[float, float]]]:
 
 def load_outlines() -> dict[str, list[list[tuple[float, float]]]]:
     features = json.loads(OUTLINES.read_text(encoding="utf-8"))["features"]
-    return {f["properties"]["uf"]: [[tuple(p) for p in poligono[0]] for poligono in f["geometry"]["coordinates"]]
+    return {f["properties"]["state"]: [[tuple(p) for p in poligono[0]] for poligono in f["geometry"]["coordinates"]]
             for f in features}
 
 

@@ -13,6 +13,6 @@ def formato(conteudo: bytes) -> tuple[str, str]:
     return codificacao, ";" if cabecalho.count(b";") >= cabecalho.count(b",") else ","
 
 
-def delta_column_name(nome: str) -> str:
+def delta_column_name(name: str) -> str:
     # O Delta recusa estes caracteres em nome de coluna.
-    return re.sub(r"[ ,;{}()\n\t=]+", "_", nome.strip().lstrip("\ufeff"))
+    return re.sub(r"[ ,;{}()\n\t=]+", "_", name.strip().lstrip("\ufeff"))

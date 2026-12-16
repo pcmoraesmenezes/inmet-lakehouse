@@ -39,14 +39,14 @@ def main() -> None:
               f"{', '.join(f'{t:.2f}s' for t in tempos)}")
 
         inicio = time.perf_counter()
-        cur.execute("DELETE FROM dw.medicao WHERE cod = %s AND observed_at_utc >= %s AND observed_at_utc < %s::date + 1",
+        cur.execute("DELETE FROM dw.medicao WHERE station_code = %s AND observed_at_utc >= %s AND observed_at_utc < %s::date + 1",
                     (ESTACAO, DIA, DIA))
         apagadas = cur.rowcount
         dw.rollback()
         print(f"DELETE de 1 dia da {ESTACAO} ({apagadas} linhas, descartado): {(time.perf_counter() - inicio) * 1000:.1f} ms")
 
         print(f"consulta de 1 dia, todas as estacoes: {tempo_da_consulta(cur, CONSULTA_DIA, (DIA, DIA)):.1f} ms")
-        por_estacao = CONSULTA_DIA + " AND cod = %s"
+        por_estacao = CONSULTA_DIA + " AND station_code = %s"
         print(f"consulta de 1 dia, 1 estacao: {tempo_da_consulta(cur, por_estacao, (DIA, DIA, ESTACAO)):.1f} ms")
 
 

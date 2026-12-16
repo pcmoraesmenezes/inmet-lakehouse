@@ -10,37 +10,37 @@ spark = SparkSession.builder.getOrCreate()
 spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 
-def preparar(ano: int):
+def preparar(year: int):
     # A hora fica como o ONS publica, no horário de Brasília.
-    return spark.table(BRONZE).filter(F.col("ano") == ano).select(
+    return spark.table(BRONZE).filter(F.col("year") == year).select(
         F.col("din_instante").cast("timestamp").alias("observed_at_local"),
-        F.col("id_subsistema").alias("subsystem_id"), F.col("id_estado").alias("uf"), F.col("cod_modalidadeoperacao").alias("dispatch_mode"),
+        F.col("id_subsistema").alias("subsystem_id"), F.col("id_estado").alias("state"), F.col("cod_modalidadeoperacao").alias("dispatch_mode"),
         F.col("nom_tipousina").alias("tipo"), F.col("nom_tipocombustivel").alias("fuel"),
         F.col("nom_usina").alias("usina"), "id_ons",
         F.when(F.trim("ceg") != SEM_CEG, F.col("ceg")).alias("ceg"),
-        F.expr("try_cast(val_geracao AS double)").alias("generation_mw_avg"), "ano")
+        F.expr("try_cast(val_geracao AS double)").alias("generation_mw_avg"), "year")
 
 
-def load_year(ano: int) -> None:
-    escrita = preparar(ano).write.format("delta")
+def load_year(year: int) -> None:
+    escrita = preparar(year).write.format("delta")
     if spark.catalog.tableExists(PRATA):
-        escrita.mode("overwrite").option("replaceWhere", f"ano = {ano}").saveAsTable(PRATA)
+        escrita.mode("overwrite").option("replaceWhere", f"year = {year}").saveAsTable(PRATA)
     else:
-        escrita.partitionBy("ano").saveAsTable(PRATA)
+        escrita.partitionBy("year").saveAsTable(PRATA)
 
 
-def conferir_ano(ano: int) -> bool:
-    bronze = spark.table(BRONZE).filter(F.col("ano") == ano).agg(
+def conferir_ano(year: int) -> bool:
+    bronze = spark.table(BRONZE).filter(F.col("year") == year).agg(
         F.count(F.lit(1)).alias("linhas"), F.sum((F.trim("ceg") == SEM_CEG).cast("int")).alias("sem_ceg"),
         F.sum((F.trim(F.coalesce("val_geracao", F.lit(""))) != "").cast("int")).alias("com_geracao")).first()
-    tabela = spark.table(PRATA).filter(F.col("ano") == ano)
+    tabela = spark.table(PRATA).filter(F.col("year") == year)
     prata = tabela.agg(
         F.count(F.lit(1)).alias("linhas"), F.sum(F.col("ceg").isNull().cast("int")).alias("sem_ceg"),
         F.count("generation_mw_avg").alias("com_geracao"), F.count("observed_at_local").alias("com_hora")).first()
     repetidas = tabela.groupBy("id_ons", "usina", "ceg", "observed_at_local").count().filter("count > 1").count()
     ok = (tuple(bronze) == (prata.linhas, prata.sem_ceg, prata.com_geracao)
           and prata.com_hora == prata.linhas and repetidas == 0)
-    print(f"{ano}: {prata.linhas} linhas, {prata.sem_ceg} sem ceg, {prata.com_geracao} com geração, "
+    print(f"{year}: {prata.linhas} linhas, {prata.sem_ceg} sem ceg, {prata.com_geracao} com geração, "
           f"{repetidas} repetidas, {'OK' if ok else 'DIVERGE'}")
     return ok
 
@@ -50,10 +50,10 @@ def relogio() -> None:
     hora = F.hour("observed_at_local")
     print("hora média da geração solar, janeiro contra março:")
     (spark.table(PRATA)
-     .filter((F.col("tipo") == "FOTOVOLTAICA") & F.col("ano").between(2018, 2020) & F.month("observed_at_local").isin(1, 3))
-     .groupBy("ano", F.month("observed_at_local").alias("mes"))
+     .filter((F.col("tipo") == "FOTOVOLTAICA") & F.col("year").between(2018, 2020) & F.month("observed_at_local").isin(1, 3))
+     .groupBy("year", F.month("observed_at_local").alias("mes"))
      .agg(F.round(F.sum(hora * F.col("generation_mw_avg")) / F.sum("generation_mw_avg"), 2).alias("hora_media"))
-     .orderBy("ano", "mes").show())
+     .orderBy("year", "mes").show())
 
 
 def sem_ceg() -> None:
@@ -67,9 +67,9 @@ def sem_ceg() -> None:
 
 def main() -> None:
     resultados = []
-    for ano in sorted(r.ano for r in spark.table(BRONZE).select("ano").distinct().collect()):
-        load_year(ano)
-        resultados.append(conferir_ano(ano))
+    for year in sorted(r.year for r in spark.table(BRONZE).select("year").distinct().collect()):
+        load_year(year)
+        resultados.append(conferir_ano(year))
     relogio()
     sem_ceg()
     if not all(resultados):

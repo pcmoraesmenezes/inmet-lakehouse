@@ -8,7 +8,7 @@ CREATE SCHEMA IF NOT EXISTS workspace.ops;
 SELECT COUNT(*) FROM workspace.gold.fact_measurement_hourly;
 SELECT count(*) FROM workspace.gold.dim_station;
 
-SELECT d.ano, COUNT(*) FROM workspace.gold.fact_measurement_hourly f
+SELECT d.year, COUNT(*) FROM workspace.gold.fact_measurement_hourly f
 JOIN workspace.gold.dim_date d USING (date_sk) 
-group by d.ano 
-ORDER BY d.ano;
+group by d.year 
+ORDER BY d.year;

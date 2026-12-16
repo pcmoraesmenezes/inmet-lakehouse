@@ -44,16 +44,16 @@ def etapas_de_teste(rotulo: str) -> tuple:
 
 def amostra() -> dict[str, bytes]:
     registro = extract_zip.read_manifest(VOLUME)[ANO]
-    return {nome: conteudo for nome, conteudo in intake.read_zip(VOLUME / registro["arquivo"])
-            if "_MG_" in nome and nome.split("_")[3] in ESTACOES}
+    return {name: conteudo for name, conteudo in intake.read_zip(VOLUME / registro["arquivo"])
+            if "_MG_" in name and name.split("_")[3] in ESTACOES}
 
 
 def entregar(arquivos: dict[str, bytes], rotulo: str) -> None:
     # O volume não aceita a escrita aleatória que o zip faz: monta no disco local e copia.
     local = Path(f"/tmp/falhas_{rotulo}.zip")
     with zipfile.ZipFile(local, "w", zipfile.ZIP_DEFLATED) as z:
-        for nome, conteudo in arquivos.items():
-            z.writestr(nome, conteudo)
+        for name, conteudo in arquivos.items():
+            z.writestr(name, conteudo)
     shutil.copyfile(local, RAW_TESTE / f"{rotulo}.zip")
     registro = {"arquivo": f"{rotulo}.zip", "sha256": hashlib.sha256(local.read_bytes()).hexdigest()}
     incremental.carregar([ANO], {ANO: registro}, defaultdict(float), etapas_de_teste(rotulo))
@@ -75,9 +75,9 @@ def main() -> None:
     base = na_ouro()
     resultado = []
     for falha in faults.FAULTS:
-        nome, como = falha.__name__, ""
+        name, como = falha.__name__, ""
         try:
-            entregar(falha(bons), nome)
+            entregar(falha(bons), name)
         except intake.IntakeRejected as e:
             como = f"ano recusado: {e}"
         else:
@@ -85,12 +85,12 @@ def main() -> None:
             if reasons:
                 como = f"quarentena: {sorted({m.reasons for m in reasons})}"
         agora = na_ouro()
-        if nome == "out_of_range_value":
+        if name == "out_of_range_value":
             limpa = agora.linhas == base.linhas - 1 and agora.maxima <= 60
         else:
             limpa = agora == base
-        resultado.append((nome, bool(como), limpa))
-        print(f"\n{nome}: {como or 'NAO DETECTADA'} | ouro {'sem a falha' if limpa else 'CONTAMINADA'}\n")
+        resultado.append((name, bool(como), limpa))
+        print(f"\n{name}: {como or 'NAO DETECTADA'} | ouro {'sem a falha' if limpa else 'CONTAMINADA'}\n")
     detectadas, limpas = sum(d for _, d, _ in resultado), sum(l for _, _, l in resultado)
     print(f"{detectadas} de {len(resultado)} detectadas, {len(resultado) - limpas} chegaram à ouro")
     if detectadas < len(resultado) or limpas < len(resultado):

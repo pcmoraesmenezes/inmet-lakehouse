@@ -10,26 +10,26 @@ from warehouse.run import load_year
 
 def next_year(ctl) -> int | None:
     anos = sorted(int(p.name) for p in MG_CSV_DIR.iterdir() if p.is_dir())
-    concluidos = {a for (a,) in ctl.execute("SELECT ano FROM dw.entrega WHERE concluida_em IS NOT NULL")}
+    concluidos = {a for (a,) in ctl.execute("SELECT year FROM dw.entrega WHERE concluida_em IS NOT NULL")}
     return next((a for a in anos if a not in concluidos), None)
 
 
 def main() -> int:
     agora = datetime.now().astimezone().isoformat(timespec="seconds")
     with abrir() as dw, abrir(autocommit=True) as ctl:
-        ano = next_year(ctl)
-        if ano is None:
+        year = next_year(ctl)
+        if year is None:
             print(f"{agora} nada a entregar")
             return 0
-        ctl.execute("INSERT INTO dw.entrega (ano) VALUES (%s) ON CONFLICT (ano) DO NOTHING", (ano,))
+        ctl.execute("INSERT INTO dw.entrega (year) VALUES (%s) ON CONFLICT (year) DO NOTHING", (year,))
         inicio = time.perf_counter()
         try:
-            arquivos, total = load_year(dw, ctl, ano)
+            arquivos, total = load_year(dw, ctl, year)
         except Exception as erro:
-            print(f"{agora} entrega de {ano} falhou, tenta de novo no proximo tick: {type(erro).__name__}: {erro}")
+            print(f"{agora} entrega de {year} falhou, tenta de novo no proximo tick: {type(erro).__name__}: {erro}")
             return 1
-        ctl.execute("UPDATE dw.entrega SET concluida_em = now() WHERE ano = %s", (ano,))
-        print(f"{agora} entrega de {ano} concluida: {arquivos} arquivos, {total} linhas, {time.perf_counter() - inicio:.1f}s")
+        ctl.execute("UPDATE dw.entrega SET concluida_em = now() WHERE year = %s", (year,))
+        print(f"{agora} entrega de {year} concluida: {arquivos} arquivos, {total} linhas, {time.perf_counter() - inicio:.1f}s")
     return 0
 
 
