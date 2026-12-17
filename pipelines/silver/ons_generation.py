@@ -7,7 +7,7 @@ SILVER = "workspace.silver.ons_generation"
 NO_CEG = "-"
 
 spark = SparkSession.builder.getOrCreate()
-spark.check_result.set("spark.sql.session.timeZone", "UTC")
+spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 
 def prepare(year: int):

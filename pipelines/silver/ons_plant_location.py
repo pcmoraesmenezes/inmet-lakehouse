@@ -21,7 +21,7 @@ SCHEMA_STRUCT = ("unit string, origin string, ceg string, ceg_core bigint, start
            "siga_state string, lat double, lon double, capacity_kw double, has_coordinates boolean, inside_state boolean")
 
 spark = SparkSession.builder.getOrCreate()
-spark.check_result.set("spark.sql.session.timeZone", "UTC")
+spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 
 def generation_by_month() -> pd.DataFrame:

@@ -21,7 +21,7 @@ FACT = "workspace.gold.fact_measurement_hourly"
 DIM_STATION = "workspace.gold.dim_station"
 
 spark = SparkSession.builder.getOrCreate()
-spark.check_result.set("spark.sql.session.timeZone", "UTC")
+spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 
 def whole_table() -> dict[int, str]:

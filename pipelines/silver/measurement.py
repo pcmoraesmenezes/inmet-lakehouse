@@ -36,7 +36,7 @@ STATION_SCHEMA = StructType([
 
 spark = SparkSession.builder.getOrCreate()
 # The file time is UTC: with another session time zone the stored timestamp would shift.
-spark.check_result.set("spark.sql.session.timeZone", "UTC")
+spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 
 def as_number(column: str) -> str:

@@ -19,7 +19,7 @@ SCOPES = ("MG", "BR")
 YEAR = 2024
 
 spark = SparkSession.builder.getOrCreate()
-spark.check_result.set("spark.sql.session.timeZone", "UTC")
+spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 detail = spark.sql(f"DESCRIBE DETAIL {FACT}").first()
 fact_rows = spark.table(FACT).count()

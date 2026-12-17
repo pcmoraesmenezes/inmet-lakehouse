@@ -16,7 +16,7 @@ from core.monthly_report import fingerprint_of, build_csv, month_sql
 YEAR = 2024
 
 spark = SparkSession.builder.getOrCreate()
-spark.check_result.set("spark.sql.session.timeZone", "UTC")
+spark.conf.set("spark.sql.session.timeZone", "UTC")
 for month in range(1, 13):
     records = spark.sql(month_sql("lakehouse", ORIGINS["lakehouse"], YEAR, month)).collect()
     print(f"report {YEAR}-{month:02d} {fingerprint_of(build_csv([tuple(r) for r in records]))}")

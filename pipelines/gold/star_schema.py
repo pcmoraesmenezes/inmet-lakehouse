@@ -42,7 +42,7 @@ DIM_HOUR_SCHEMA = StructType([
 
 spark = SparkSession.builder.getOrCreate()
 # date_sk and hour_utc come from the timestamp: with another session time zone the date would change.
-spark.check_result.set("spark.sql.session.timeZone", "UTC")
+spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 
 def write_dimension(frame: pd.DataFrame, table_schema: StructType, table_name: str) -> None:

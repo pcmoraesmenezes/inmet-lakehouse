@@ -25,7 +25,7 @@ JOIN_DAYS = 183
 TABLE = "workspace.silver.ons_nearest_station"
 
 spark = SparkSession.builder.getOrCreate()
-spark.check_result.set("spark.sql.session.timeZone", "UTC")
+spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 
 def generation_by_year() -> pd.DataFrame:

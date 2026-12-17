@@ -13,7 +13,7 @@ REPETITIONS = 3
 READER_WAIT_S = 1.0
 
 spark = SparkSession.builder.getOrCreate()
-spark.check_result.set("spark.sql.session.timeZone", "UTC")
+spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 
 def timed(function) -> tuple[object, float]:

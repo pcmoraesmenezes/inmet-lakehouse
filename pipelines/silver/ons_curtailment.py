@@ -10,7 +10,7 @@ HOURS_PER_ROW = 0.5
 TOLERANCE_MW = 0.01
 
 spark = SparkSession.builder.getOrCreate()
-spark.check_result.set("spark.sql.session.timeZone", "UTC")
+spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 
 def as_number(column: str):

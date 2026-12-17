@@ -44,7 +44,7 @@ ORDER BY plant_type, floor(hour(observed_at_local) / 6)""",
 }
 
 spark = SparkSession.builder.getOrCreate()
-spark.check_result.set("spark.sql.session.timeZone", "UTC")
+spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 
 def query(name: str) -> str:

@@ -17,7 +17,7 @@ from benchmarks.measure import measure_query
 YEAR = 2024
 
 spark = SparkSession.builder.getOrCreate()
-spark.check_result.set("spark.sql.session.timeZone", "UTC")
+spark.conf.set("spark.sql.session.timeZone", "UTC")
 for map_spec in MAPS:
     sql = per_station_sql(map_spec, "lakehouse", ORIGINS["lakehouse"], YEAR)
     print(f"map {map_spec.source_file} {map_fingerprint([tuple(r) for r in spark.sql(sql).collect()])}")

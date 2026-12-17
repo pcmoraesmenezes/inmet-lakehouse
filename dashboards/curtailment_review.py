@@ -6,7 +6,7 @@ GOLD = "workspace.gold.plant_performance"
 YEAR = 2024
 
 spark = SparkSession.builder.getOrCreate()
-spark.check_result.set("spark.sql.session.timeZone", "UTC")
+spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 
 def step(frame, column: str):

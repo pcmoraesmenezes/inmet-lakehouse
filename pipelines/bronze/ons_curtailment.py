@@ -16,7 +16,7 @@ TABLE = "workspace.bronze.ons_curtailment"
 
 spark = SparkSession.builder.getOrCreate()
 # din_instante stays text here: another session time zone would shift the hour written by the source.
-spark.check_result.set("spark.sql.session.timeZone", "UTC")
+spark.conf.set("spark.sql.session.timeZone", "UTC")
 
 
 def manifest() -> list[dict]:
