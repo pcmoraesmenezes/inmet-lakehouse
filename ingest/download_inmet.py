@@ -1,55 +1,33 @@
-"""Downloads the yearly INMET zips to raw and records each download in the manifest."""
-import hashlib
-import json
+"""Downloads the yearly INMET zips to raw and records each download in the manifest.
+
+A year unchanged at the source since the last download is skipped, and a year not published yet is left out.
+"""
 import sys
-import urllib.request
-from datetime import datetime, timezone
+import urllib.error
+from datetime import date
 from pathlib import Path
+
+from ingest.source import download_if_changed, downloaded
 
 RAW = Path("/Volumes/workspace/inmet/raw")
 MANIFEST = RAW / "manifest.jsonl"
 URL = "https://portal.inmet.gov.br/uploads/dadoshistoricos/{year}.zip"
-CHUNK = 1 << 20
+FIRST_YEAR = 2016
 
 
-def transfer(url: str, destination: Path) -> dict:
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    request_spec = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-    sha = hashlib.sha256()
-    with urllib.request.urlopen(request_spec, timeout=120) as resp, destination.open("wb") as sink:
-        expected = int(resp.headers["Content-Length"])
-        last_modified_header = resp.headers.get("Last-Modified")
-        while chunk := resp.read(CHUNK):
-            sha.update(chunk)
-            sink.write(chunk)
-    size_of = destination.stat().st_size
-    if size_of != expected:
-        destination.unlink()
-        raise RuntimeError(f"{url}: received {size_of} of {expected} bytes")
-    return {"url": url, "bytes": size_of, "sha256": sha.hexdigest(), "last_modified": last_modified_header}
-
-
-def download(year: int) -> dict:
-    now = datetime.now(timezone.utc)
-    destination = RAW / "zips" / str(year) / f"{now:%Y%m%dT%H%M%SZ}.zip"
-    return {"year": year, **transfer(URL.format(year=year), destination), "source_file": str(destination.relative_to(RAW)),
-            "downloaded_at": now.isoformat(timespec="seconds")}
-
-
-def record_run(manifest: Path, record: dict) -> None:
-    rows = manifest.read_text(encoding="utf-8") if manifest.exists() else ""
-    tmp = manifest.with_name(manifest.name + ".tmp")
-    tmp.write_text(rows + json.dumps(record, ensure_ascii=False) + "\n", encoding="utf-8")
-    tmp.replace(manifest)
-
-
-def main(years: list[int]) -> None:
+def main(years: list[int]) -> int:
     RAW.mkdir(exist_ok=True)
+    already, total = downloaded(MANIFEST), 0
     for year in years:
-        record = download(year)
-        record_run(MANIFEST, record)
-        print(f"{year}: {record['bytes']} bytes, sha256 {record['sha256'][:16]}, Last-Modified {record['last_modified']}")
+        try:
+            total += download_if_changed(URL.format(year=year), RAW, MANIFEST, already, {"year": year}, folder="zips")
+        except urllib.error.HTTPError as error:
+            if error.code != 404:
+                raise
+            print(f"{year}: not published")
+    return total
 
 
 if __name__ == "__main__":
-    main([int(a) for a in sys.argv[1:] if a.lstrip("-").isdigit()])
+    given = [int(a) for a in sys.argv[1:] if a.isdigit()]
+    main(given or list(range(FIRST_YEAR, date.today().year + 1)))
