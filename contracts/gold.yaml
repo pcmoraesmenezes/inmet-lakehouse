@@ -1,0 +1,73 @@
+layer: gold
+tables:
+  workspace.gold.dim_station:
+    description: Station with history of position and altitude (type 2), only station-years inside their own state.
+    grain: one row per station version
+    key: [station_sk]
+    columns:
+      - {name: station_sk, type: bigint, nullable: false}
+      - {name: station_code, type: string, nullable: false}
+      - {name: name, type: string, nullable: false}
+      - {name: state, type: string, nullable: false}
+      - {name: region, type: string, nullable: false}
+      - {name: lat, type: double, nullable: false, unit: "degrees"}
+      - {name: lon, type: double, nullable: false, unit: "degrees"}
+      - {name: alt, type: double, nullable: true, unit: "m"}
+      - {name: founded_on, type: date, nullable: false}
+      - {name: first_year, type: int, nullable: false}
+      - {name: last_year, type: int, nullable: false}
+      - {name: is_current, type: boolean, nullable: false}
+  workspace.gold.dim_date:
+    description: Calendar of every day from the first to the last year of silver.
+    grain: one row per day
+    key: [date_sk]
+    columns:
+      - {name: date_sk, type: int, nullable: false}
+      - {name: date, type: date, nullable: false}
+      - {name: year, type: int, nullable: false}
+      - {name: quarter, type: int, nullable: false}
+      - {name: month, type: int, nullable: false}
+      - {name: day, type: int, nullable: false}
+      - {name: day_of_week, type: string, nullable: false}
+      - {name: is_weekend, type: boolean, nullable: false}
+  workspace.gold.dim_hour:
+    description: The 24 hours of the day in UTC and in local time (UTC minus 3), with the period of the day.
+    grain: one row per hour
+    key: [hour_utc]
+    columns:
+      - {name: hour_utc, type: int, nullable: false}
+      - {name: hour_local, type: int, nullable: false}
+      - {name: period, type: string, nullable: false}
+  workspace.gold.fact_measurement_hourly:
+    description: Hourly measurements linked to the station version active in the year.
+    grain: one row per station and hour
+    key: [station_sk, observed_at_utc]
+    partition: year
+    freshness: manifest_years
+    rules:
+      any_measure: true
+      max_radiation_kj_m2: 5000
+      only_station_years_in_state: true
+    columns:
+      - {name: station_sk, type: bigint, nullable: false}
+      - {name: date_sk, type: int, nullable: false}
+      - {name: hour_utc, type: int, nullable: false}
+      - {name: observed_at_utc, type: timestamp, nullable: false}
+      - {name: precip_mm, type: double, nullable: true, unit: "mm"}
+      - {name: pressure_mb, type: double, nullable: true, unit: "mB"}
+      - {name: pressure_max_mb, type: double, nullable: true, unit: "mB"}
+      - {name: pressure_min_mb, type: double, nullable: true, unit: "mB"}
+      - {name: radiation_kj_m2, type: double, nullable: true, unit: "kJ/m2"}
+      - {name: air_temp_c, type: double, nullable: true, unit: "°C"}
+      - {name: dew_point_c, type: double, nullable: true, unit: "°C"}
+      - {name: temp_max_c, type: double, nullable: true, unit: "°C"}
+      - {name: temp_min_c, type: double, nullable: true, unit: "°C"}
+      - {name: dew_point_max_c, type: double, nullable: true, unit: "°C"}
+      - {name: dew_point_min_c, type: double, nullable: true, unit: "°C"}
+      - {name: humidity_max_pct, type: double, nullable: true, unit: "%"}
+      - {name: humidity_min_pct, type: double, nullable: true, unit: "%"}
+      - {name: humidity_pct, type: double, nullable: true, unit: "%"}
+      - {name: wind_direction_deg, type: double, nullable: true, unit: "degrees"}
+      - {name: wind_gust_ms, type: double, nullable: true, unit: "m/s"}
+      - {name: wind_speed_ms, type: double, nullable: true, unit: "m/s"}
+      - {name: year, type: int, nullable: false}

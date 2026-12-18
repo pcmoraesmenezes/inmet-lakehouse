@@ -3,8 +3,12 @@
 .env
 raw
 work
-analise
+analysis
+benchmarks
+dashboards
+drills
+pipelines
 ingest
-db
+tests
 __pycache__
 *.pyc

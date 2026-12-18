@@ -1,0 +1,121 @@
+layer: silver
+tables:
+  workspace.silver.station_year:
+    description: Metadata of each station in each year, taken from the file header.
+    grain: one row per file (station and year)
+    key: [station_code, year]
+    freshness: manifest_years
+    columns:
+      - {name: station_code, type: string, nullable: false}
+      - {name: name, type: string, nullable: false}
+      - {name: state, type: string, nullable: false}
+      - {name: region, type: string, nullable: false}
+      - {name: lat, type: double, nullable: true, unit: "degrees"}
+      - {name: lon, type: double, nullable: true, unit: "degrees"}
+      - {name: alt, type: double, nullable: true, unit: "m"}
+      - {name: founded_on, type: date, nullable: false}
+      - {name: in_state, type: boolean, nullable: false}
+      - {name: year, type: int, nullable: false}
+      - {name: source_file, type: string, nullable: false}
+  workspace.silver.measurement:
+    description: Typed hourly measurements, with the time in UTC, without the rows that carry no measure.
+    grain: one row per station and hour
+    key: [station_code, observed_at_utc]
+    partition: year
+    freshness: manifest_years
+    rules:
+      any_measure: true
+      # Above this it is more than the radiation that reaches the top of the atmosphere in one hour.
+      max_radiation_kj_m2: 5000
+    columns:
+      - {name: station_code, type: string, nullable: false}
+      - {name: observed_at_utc, type: timestamp, nullable: false}
+      - {name: precip_mm, type: double, nullable: true, unit: "mm"}
+      - {name: pressure_mb, type: double, nullable: true, unit: "mB"}
+      - {name: pressure_max_mb, type: double, nullable: true, unit: "mB"}
+      - {name: pressure_min_mb, type: double, nullable: true, unit: "mB"}
+      - {name: radiation_kj_m2, type: double, nullable: true, unit: "kJ/m2"}
+      - {name: air_temp_c, type: double, nullable: true, unit: "°C"}
+      - {name: dew_point_c, type: double, nullable: true, unit: "°C"}
+      - {name: temp_max_c, type: double, nullable: true, unit: "°C"}
+      - {name: temp_min_c, type: double, nullable: true, unit: "°C"}
+      - {name: dew_point_max_c, type: double, nullable: true, unit: "°C"}
+      - {name: dew_point_min_c, type: double, nullable: true, unit: "°C"}
+      - {name: humidity_max_pct, type: double, nullable: true, unit: "%"}
+      - {name: humidity_min_pct, type: double, nullable: true, unit: "%"}
+      - {name: humidity_pct, type: double, nullable: true, unit: "%"}
+      - {name: wind_direction_deg, type: double, nullable: true, unit: "degrees"}
+      - {name: wind_gust_ms, type: double, nullable: true, unit: "m/s"}
+      - {name: wind_speed_ms, type: double, nullable: true, unit: "m/s"}
+      - {name: source_file, type: string, nullable: false}
+      - {name: year, type: int, nullable: false}
+  workspace.silver.quarantine:
+    description: Rows that break a rule and stay out of measurement, with the names of the rules.
+    grain: one row per rejected row
+    partition: year
+    columns:
+      - {name: station_code, type: string, nullable: true}
+      - {name: observed_at_utc, type: timestamp, nullable: false}
+      - {name: precip_mm, type: double, nullable: true, unit: "mm"}
+      - {name: pressure_mb, type: double, nullable: true, unit: "mB"}
+      - {name: pressure_max_mb, type: double, nullable: true, unit: "mB"}
+      - {name: pressure_min_mb, type: double, nullable: true, unit: "mB"}
+      - {name: radiation_kj_m2, type: double, nullable: true, unit: "kJ/m2"}
+      - {name: air_temp_c, type: double, nullable: true, unit: "°C"}
+      - {name: dew_point_c, type: double, nullable: true, unit: "°C"}
+      - {name: temp_max_c, type: double, nullable: true, unit: "°C"}
+      - {name: temp_min_c, type: double, nullable: true, unit: "°C"}
+      - {name: dew_point_max_c, type: double, nullable: true, unit: "°C"}
+      - {name: dew_point_min_c, type: double, nullable: true, unit: "°C"}
+      - {name: humidity_max_pct, type: double, nullable: true, unit: "%"}
+      - {name: humidity_min_pct, type: double, nullable: true, unit: "%"}
+      - {name: humidity_pct, type: double, nullable: true, unit: "%"}
+      - {name: wind_direction_deg, type: double, nullable: true, unit: "degrees"}
+      - {name: wind_gust_ms, type: double, nullable: true, unit: "m/s"}
+      - {name: wind_speed_ms, type: double, nullable: true, unit: "m/s"}
+      - {name: source_file, type: string, nullable: false}
+      - {name: year, type: int, nullable: false}
+      - {name: reasons, type: string, nullable: false}
+  workspace.silver.ons_generation:
+    description: Generation per plant and hour as published by ONS, in Brasilia time.
+    grain: one row per plant and hour
+    partition: year
+    columns:
+      - {name: observed_at_local, type: timestamp, nullable: false}
+      - {name: subsystem_id, type: string, nullable: true}
+      - {name: state, type: string, nullable: true}
+      - {name: dispatch_mode, type: string, nullable: true}
+      - {name: plant_type, type: string, nullable: true}
+      - {name: fuel, type: string, nullable: true}
+      - {name: usina, type: string, nullable: true}
+      - {name: id_ons, type: string, nullable: true}
+      - {name: ceg, type: string, nullable: true}
+      - {name: generation_mw_avg, type: double, nullable: true, unit: MWmed}
+      - {name: year, type: int, nullable: false}
+  workspace.silver.ons_nearest_station:
+    description: Nearest INMET station of each generation unit in each year, when one has data within the limit.
+    grain: one row per unit and year
+    key: [unit, year]
+    columns:
+      - {name: plant_type, type: string, nullable: false}
+      - {name: unit, type: string, nullable: false}
+      - {name: year, type: int, nullable: false}
+      - {name: station, type: string, nullable: true}
+      - {name: km, type: double, nullable: true, unit: km}
+  workspace.silver.ons_plant_location:
+    description: Plants behind each wind and solar generation unit, with the period in the group and the location in SIGA.
+    grain: one row per generation unit, plant and validity period
+    columns:
+      - {name: unit, type: string, nullable: false}
+      - {name: origin, type: string, nullable: false}
+      - {name: ceg, type: string, nullable: true}
+      - {name: ceg_core, type: bigint, nullable: true}
+      - {name: start, type: date, nullable: true}
+      - {name: end, type: date, nullable: true}
+      - {name: siga_name, type: string, nullable: true}
+      - {name: siga_state, type: string, nullable: true}
+      - {name: lat, type: double, nullable: true}
+      - {name: lon, type: double, nullable: true}
+      - {name: capacity_kw, type: double, nullable: true}
+      - {name: has_coordinates, type: boolean, nullable: false}
+      - {name: inside_state, type: boolean, nullable: false}
