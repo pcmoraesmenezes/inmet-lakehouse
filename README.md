@@ -1,14 +1,49 @@
 # inmet-lakehouse
 
-Ten years of hourly weather data from the automatic stations of Minas Gerais (INMET, 2016 to 2025), loaded twice: into a deliberately rigid data warehouse and into a Delta lakehouse. The goal is to measure, not to claim, what each design costs to operate and to change.
+Ten years of hourly weather data from every automatic station in Brazil (INMET, 2016 to 2025), plus the hourly generation of wind and solar plants (ONS) and their registry (ANEEL). The same data is loaded twice, into a deliberately rigid PostgreSQL warehouse and into a Delta lakehouse on Databricks, and every claim about what each design costs to operate and to change is measured, not asserted.
 
-The source is public: INMET publishes one zip per year with one CSV per station. The format changed along the way, and the same station is republished with different metadata, which makes it a good test for both designs.
+## Three numbers
+
+| | |
+|---|---|
+| **1.8 s** | The heaviest of eight business queries: the monthly radiation of every station against the same month in other years, over 39.7 million hourly readings. Rigid PostgreSQL takes 60.6 s, tuned PostgreSQL 21.9 s on the same rows. 95th percentile of ten runs. |
+| **12 s** | To undo a test republication of a year with the wind in km/h, with Delta time travel. 40 s including a hash check of the 12 monthly reports. |
+| **8 of 8** | Injected faults caught before they reach gold, in a test schema: a new column, duplicated rows, a changed altitude, a swapped unit, a new date format, a truncated file, a station copied under another code and an out-of-range value. |
+
+One run each, on one machine and one free-tier workspace: read them as orders of magnitude, not as a hardware benchmark.
+
+## How the data flows
+
+```mermaid
+flowchart LR
+  A["INMET zips, ONS generation,<br/>ANEEL registry"] --> B["raw volume<br/>sha256 manifest"]
+  B --> C["bronze<br/>text, unchanged"]
+  C --> D["silver<br/>typed, UTC,<br/>quarantine"]
+  D --> E["gold<br/>star schema"]
+  E --> F["dashboards, monthly report,<br/>forecast features"]
+  E --> G["Parquet export"]
+  G --> H["Snowflake<br/>analyst role"]
+```
+
+The eight queries return identical results on Databricks, Snowflake and DuckDB (row counts and column sums compared, 39,698,570 fact rows). The Snowflake copy is a snapshot of the export, see `docs/adr/002-snowflake-reads-a-parquet-copy.md`.
+
+## Quick start
+
+The rigid warehouse, on your machine, with Docker and `uv`:
+
+```
+cp .env.example .env && docker compose up -d --wait postgres
+uv run --env-file .env python -m ingest.download_inmet 2016
+uv run --env-file .env python -m warehouse.run --year 2016 --zip --state MG
+```
+
+It downloads the 2016 file (102 MB), loads the 61 stations of Minas Gerais and prints `61 files, 504144 rows`, the starting point of the comparison below. If port 5440 is taken, set `PG_PORT` in `.env` before the first command. The lakehouse half needs a Databricks Free Edition workspace: see "Running it".
 
 ## The two architectures
 
 **Rigid warehouse** (`warehouse/`, `core/`, `docker-compose.yml`): PostgreSQL 16, a fixed schema, and a batch ETL that deletes and reloads one station-year at a time. A cron job inside a container delivers one year every two minutes to simulate the yearly publication. Every run is recorded in `dw.load` and every delivery in `dw.delivery`.
 
-**Lakehouse** (`pipelines/`): Delta tables on Databricks Free Edition, in medallion layers.
+**Lakehouse** (`pipelines/`): Delta tables on Databricks Free Edition, in medallion layers. The counts in this table are the first phase, Minas Gerais only. Nationwide, the bronze holds 49,669,731 lines, the gold fact 39,698,570 rows and the station dimension 906 versions.
 
 | Layer | Table | Content |
 |---|---|---|
@@ -51,14 +86,7 @@ The failed `CHECK` is a semantic difference, not a data problem. There is no neg
 
 ## Running it
 
-Rigid warehouse (Docker and `uv`). The ETL reads `PG_USER`, `PG_PASSWORD` and optionally `PG_HOST`, `PG_PORT` (default 5440) and `PG_DB` (default `inmet_dw`) from the environment; `.env.example` has the two required ones.
-
-```
-cp .env.example .env
-docker compose up -d postgres
-docker exec -i inmet_pg sh -c 'psql -U "$POSTGRES_USER" -d inmet_dw' < warehouse/sql/schema.sql
-uv run --env-file .env python -m warehouse.run --year 2016
-```
+Rigid warehouse (Docker and `uv`): the three commands of the quick start. The ETL reads `PG_USER` and `PG_PASSWORD` (both in `.env.example`) and optionally `PG_HOST`, `PG_PORT` (default 5440) and `PG_DB` (default `inmet_dw`) from the environment. `INMET_RAW` is the folder that holds the downloaded zips and their manifest (`data/raw` in `.env.example`). `warehouse/sql/schema.sql` is applied by the database container on its first start. More years: `--year 2016 2017 2018`.
 
 `docker compose up -d etl` starts the simulation: a container that delivers one year every two minutes into a second database, `inmet_sim`, created with `warehouse/sql/schema.sql` plus the delivery ledger in `warehouse/sql/simulation.sql`. Raw CSVs go in `work/csv_mg/<year>/` and are not versioned.
 
@@ -82,11 +110,24 @@ Each plant or plant group is matched, year by year, to the nearest INMET station
 
 Data and databases created before the English names: run `pipelines/jobs/rename_manifest_keys.py` once on Databricks, and `warehouse/sql/rename_to_english.sql` once per Postgres database.
 
+## Snowflake
+
+`pipelines/jobs/export_gold.py` writes the four gold tables the queries read as Parquet in the volume. `snowflake/setup.sql` creates the warehouse (with a credit cap), the schemas, the stage and the `analyst` role, which can read gold and nothing else. Upload the Parquet, then `snowflake/load_from_variant.sql` (after a wizard upload) or `snowflake/load.sql` (stage and `COPY INTO`, written and not run) creates the typed tables. `snowflake/landing.sql` and `snowflake/access_check.sql` show the role being refused on the raw layer.
+
+To compare engines, run `warehouse/sql/parity_lakehouse_br.sql` on Databricks and `snowflake/parity_snowflake_br.sql` on Snowflake, download each result as CSV and run `python -m benchmarks.compare_parity <csv> <csv>`. `python -m benchmarks.parity <engine> BR 2024` regenerates the statements.
+
 ## Limitations
 
 - Silver station metadata and the gold dimensions are rebuilt in full on every incremental run.
 - The job is configured in the Databricks UI, not in the repository, and the catalog and schema names are fixed in the code.
 - Only silver is gated before the write; gold is still checked after it.
+- The Snowflake tables are a snapshot of one export, so a new year of data needs a new export and a new load.
+- The Iceberg read, the Snowflake credit cost and the load by stage were not tested.
 ## Decisions
 
-Decision records are in `docs/adr/`.
+Decision records are in `docs/adr/`:
+
+1. Station coordinates are checked against the declared state, with a 10 km tolerance.
+2. Snowflake reads a Parquet copy of gold, loaded as native tables.
+3. The scheduled run is a Databricks Workflows job, not Airflow.
+4. The analyst role reads gold only, proven with role switching on one account.

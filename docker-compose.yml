@@ -7,10 +7,11 @@ services:
       POSTGRES_PASSWORD: ${PG_PASSWORD}
       POSTGRES_DB: inmet_dw
     ports:
-      - "127.0.0.1:5440:5432"
+      - "127.0.0.1:${PG_PORT:-5440}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./work/csv_mg:/dados:ro
+      - ./warehouse/sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     shm_size: 256mb
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${PG_USER} -d inmet_dw"]

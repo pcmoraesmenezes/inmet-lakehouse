@@ -2,6 +2,7 @@
 
 A year unchanged at the source since the last download is skipped, and a year not published yet is left out.
 """
+import os
 import sys
 import urllib.error
 from datetime import date
@@ -9,14 +10,14 @@ from pathlib import Path
 
 from ingest.source import download_if_changed, downloaded
 
-RAW = Path("/Volumes/workspace/inmet/raw")
+RAW = Path(os.environ.get("INMET_RAW", "/Volumes/workspace/inmet/raw"))
 MANIFEST = RAW / "manifest.jsonl"
 URL = "https://portal.inmet.gov.br/uploads/dadoshistoricos/{year}.zip"
 FIRST_YEAR = 2016
 
 
 def main(years: list[int]) -> int:
-    RAW.mkdir(exist_ok=True)
+    RAW.mkdir(parents=True, exist_ok=True)
     already, total = downloaded(MANIFEST), 0
     for year in years:
         try:
