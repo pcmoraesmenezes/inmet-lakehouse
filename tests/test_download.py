@@ -37,3 +37,11 @@ def test_year_not_published_yet_is_skipped(tmp_path, monkeypatch):
     monkeypatch.setattr(download_inmet, "RAW", tmp_path)
     monkeypatch.setattr(download_inmet, "MANIFEST", tmp_path / "manifest.jsonl")
     assert download_inmet.main([2099]) == 0
+
+
+def test_a_new_raw_folder_is_created_with_its_parents(tmp_path, monkeypatch):
+    monkeypatch.setattr(download_inmet, "RAW", tmp_path / "data" / "raw")
+    monkeypatch.setattr(download_inmet, "MANIFEST", tmp_path / "data" / "raw" / "manifest.jsonl")
+    monkeypatch.setattr(download_inmet, "download_if_changed", lambda *a, **k: 0)
+    download_inmet.main([2024])
+    assert (tmp_path / "data" / "raw").is_dir()

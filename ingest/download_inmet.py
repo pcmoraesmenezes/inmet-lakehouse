@@ -17,7 +17,7 @@ FIRST_YEAR = 2016
 
 
 def main(years: list[int]) -> int:
-    RAW.mkdir(exist_ok=True)
+    RAW.mkdir(parents=True, exist_ok=True)
     already, total = downloaded(MANIFEST), 0
     for year in years:
         try:
