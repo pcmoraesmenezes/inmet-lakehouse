@@ -18,5 +18,5 @@ GRANT USAGE ON DATABASE lakehouse TO ROLE analyst;
 GRANT USAGE ON SCHEMA lakehouse.gold TO ROLE analyst;
 GRANT SELECT ON ALL TABLES IN SCHEMA lakehouse.gold TO ROLE analyst;
 GRANT SELECT ON FUTURE TABLES IN SCHEMA lakehouse.gold TO ROLE analyst;
-SET me = CURRENT_USER();
+SET me = '"' || CURRENT_USER() || '"';
 GRANT ROLE analyst TO USER IDENTIFIER($me);
