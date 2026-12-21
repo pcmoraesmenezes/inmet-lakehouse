@@ -20,3 +20,7 @@ def test_scope_and_year_reach_the_snowflake_text():
     sql = render("snowflake", "MG", 2023)
     assert "e.state = 'MG'" in sql
     assert "'2023-01-01'" in sql
+
+
+def test_the_top_stations_query_puts_missing_means_last():
+    assert "DESC NULLS LAST" in read_suite()["Q1"]["sql"]

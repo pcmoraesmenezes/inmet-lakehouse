@@ -9,7 +9,7 @@ SELECT e.station_code, e.name, e.state,
 FROM {origin}
 WHERE m.observed_at_utc >= '{year}-01-01' AND m.observed_at_utc < '{next_year_value}-01-01' {scope}
 GROUP BY e.station_code, e.name, e.state
-ORDER BY radiation_mean_kj_m2 DESC
+ORDER BY radiation_mean_kj_m2 DESC NULLS LAST
 LIMIT 20;
 
 -- Q2: Mean wind per station and month, in a year | consumer: resource analyst
