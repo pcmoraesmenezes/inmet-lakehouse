@@ -3,11 +3,13 @@ import csv
 import io
 import itertools
 import json
+import os
 import re
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+RAW = Path(os.environ.get("INMET_RAW", ROOT / "raw"))
 MG_CSV_DIR = ROOT / "work" / "csv_mg"
 METADATA_LINES = 8
 CODE_AND_NAME_IN_FILE = re.compile(
@@ -15,11 +17,11 @@ CODE_AND_NAME_IN_FILE = re.compile(
 
 
 def extract_mg_csv() -> None:
-    for row in (ROOT / "raw" / "manifest.jsonl").read_text(encoding="utf-8").splitlines():
+    for row in (RAW / "manifest.jsonl").read_text(encoding="utf-8").splitlines():
         reg = json.loads(row)
         pasta = MG_CSV_DIR / str(reg["year"])
         pasta.mkdir(parents=True, exist_ok=True)
-        with zipfile.ZipFile(ROOT / reg["source_file"]) as z:
+        with zipfile.ZipFile(RAW / reg["source_file"]) as z:
             members = [m for m in z.infolist() if "_MG_" in m.filename and not m.is_dir()]
             for m in members:
                 (pasta / Path(m.filename).name).write_bytes(z.read(m))
@@ -43,9 +45,9 @@ def read_raw(path: Path) -> tuple[list[str], list[list[str]]]:
 
 
 def _csv_from_zip(year: int, state: str | None = None):
-    records = map(json.loads, (ROOT / "raw" / "manifest.jsonl").read_text(encoding="utf-8").splitlines())
+    records = map(json.loads, (RAW / "manifest.jsonl").read_text(encoding="utf-8").splitlines())
     record = next(r for r in records if r["year"] == year)
-    with zipfile.ZipFile(ROOT / record["source_file"]) as z:
+    with zipfile.ZipFile(RAW / record["source_file"]) as z:
         for member in sorted(z.infolist(), key=lambda m: m.filename):
             name = Path(member.filename).name
             if member.is_dir() or not name.upper().endswith(".CSV") or (state and f"_{state}_" not in name):

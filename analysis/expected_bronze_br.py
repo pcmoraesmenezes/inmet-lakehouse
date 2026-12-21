@@ -9,6 +9,8 @@ from collections import defaultdict
 from pathlib import Path
 import zipfile
 
+from core.source_files import RAW
+
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUT = Path(__file__).resolve().parent / "expected_bronze_br.json"
 FILE_NAME = re.compile(r"^INMET_[A-Z]+_(?P<state>[A-Z]{2})_[A-Z]\d+_", re.I)
@@ -42,8 +44,8 @@ def summarize(by_state: dict) -> dict:
 
 def main() -> None:
     expected_values, off_pattern = {}, []
-    for record in (json.loads(l) for l in (ROOT / "raw" / "manifest.jsonl").read_text(encoding="utf-8").splitlines()):
-        by_state, outside = count_year(ROOT / record["source_file"])
+    for record in (json.loads(l) for l in (RAW / "manifest.jsonl").read_text(encoding="utf-8").splitlines()):
+        by_state, outside = count_year(RAW / record["source_file"])
         off_pattern += outside
         expected_values[record["year"]] = summarize(by_state)
         print(f"{record['year']}: {expected_values[record['year']]['csv']} CSV, {expected_values[record['year']]['rows']} rows, "
