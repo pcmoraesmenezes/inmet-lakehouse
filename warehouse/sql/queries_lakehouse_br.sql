@@ -8,7 +8,7 @@ SELECT e.station_code, e.name, e.state,
 FROM workspace.gold.fact_measurement_hourly m JOIN workspace.gold.dim_station e ON e.station_sk = m.station_sk
 WHERE m.observed_at_utc >= '2024-01-01' AND m.observed_at_utc < '2025-01-01' 
 GROUP BY e.station_code, e.name, e.state
-ORDER BY radiation_mean_kj_m2 DESC
+ORDER BY radiation_mean_kj_m2 DESC NULLS LAST
 LIMIT 20;
 
 -- Q2: Mean wind per station and month, in a year | consumer: resource analyst
