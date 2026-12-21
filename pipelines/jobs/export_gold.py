@@ -6,13 +6,12 @@ TABLES = ["dim_station", "dim_date", "dim_hour", "fact_measurement_hourly"]
 RECORDS_PER_FILE = 2_000_000
 
 spark = SparkSession.builder.getOrCreate()
-# Snowflake reads microsecond timestamps; the default writes the legacy INT96.
-spark.conf.set("spark.sql.parquet.outputTimestampType", "TIMESTAMP_MICROS")
 
 
 def export(table: str) -> int:
     frame = spark.table(f"workspace.gold.{table}")
-    frame.write.mode("overwrite").option("maxRecordsPerFile", RECORDS_PER_FILE).parquet(f"{OUTPUT}/{table}")
+    # Snowflake reads microsecond timestamps; the default writes the legacy INT96.
+    frame.write.mode("overwrite").option("maxRecordsPerFile", RECORDS_PER_FILE).option("spark.sql.parquet.outputTimestampType", "TIMESTAMP_MICROS").parquet(f"{OUTPUT}/{table}")
     return frame.count()
 
 
