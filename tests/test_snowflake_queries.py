@@ -8,9 +8,11 @@ def test_snowflake_suite_has_the_eight_queries_on_unqualified_gold_tables():
     assert "FROM gold.fact_measurement_hourly m JOIN gold.dim_station e" in sql
 
 
-def test_snowflake_session_runs_in_utc_before_the_first_query():
+def test_snowflake_session_picks_role_database_and_utc_before_the_first_query():
     sql = render("snowflake", "BR")
-    assert sql.index("ALTER SESSION SET TIMEZONE = 'UTC';") < sql.index("-- Q1")
+    first_query = sql.index("-- Q1")
+    for statement in ("USE ROLE analyst;", "USE DATABASE lakehouse;", "ALTER SESSION SET TIMEZONE = 'UTC';"):
+        assert sql.index(statement) < first_query
     assert "SET TIME ZONE" not in sql
 
 

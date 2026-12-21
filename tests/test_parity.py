@@ -17,7 +17,7 @@ def test_every_query_of_the_suite_has_metrics_and_one_digest_row():
 def test_snowflake_text_has_no_lake_prefix_and_sets_utc():
     sql = render("snowflake", "BR")
     assert "workspace." not in sql
-    assert "ALTER SESSION SET TIMEZONE = 'UTC';" in sql
+    assert sql.index("USE DATABASE lakehouse;") < sql.index("ALTER SESSION SET TIMEZONE = 'UTC';") < sql.index("SELECT 'Q1'")
 
 
 def test_equal_digests_match_and_float_noise_is_tolerated():
